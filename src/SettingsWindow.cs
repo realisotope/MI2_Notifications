@@ -1,7 +1,7 @@
 using Godot;
 using MelvorModLoader;
 
-namespace OSNotifications;
+namespace MI2Notifications;
 
 /// <summary>
 /// Draggable Melvor Idle 2-styled settings window for MI2 Notifications, matching ZenFishing's UI.

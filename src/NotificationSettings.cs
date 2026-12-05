@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace OSNotifications;
+namespace MI2Notifications;
 
 public enum NotificationStyle
 {

@@ -17,7 +17,7 @@ using GamesByMalcs.Melvor2.Notifications;
 using Godot;
 using MelvorModLoader;
 
-namespace OSNotifications;
+namespace MI2Notifications;
 
 /// <summary>
 /// Hooks Melvor Idle 2's NotificationRequestor, CombatEntity (player death), and ActiveActionManager

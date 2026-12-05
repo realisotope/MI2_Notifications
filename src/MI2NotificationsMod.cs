@@ -1,13 +1,13 @@
 using Godot;
 using MelvorModLoader;
 
-namespace OSNotifications;
+namespace MI2Notifications;
 
 /// <summary>
 /// Melvor Idle 2 mod (MI2 Notifications) that displays in-game notifications and idle/combat alerts
 /// as Melvor-styled Windows 10/11 desktop toast overlays with icons, focus filtering, and rate limiting.
 /// </summary>
-public sealed class OSNotificationsMod : IMod
+public sealed class MI2NotificationsMod : IMod
 {
     private const string ModVersion = "1.0.0";
 

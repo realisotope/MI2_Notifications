@@ -1,6 +1,6 @@
 using Godot;
 
-namespace OSNotifications;
+namespace MI2Notifications;
 
 public sealed record IconBitmapData(string CacheKey, int Width, int Height, byte[] BgraPixels);
 

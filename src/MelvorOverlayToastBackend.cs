@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 
-namespace OSNotifications;
+namespace MI2Notifications;
 
 public sealed record DisplayMonitorInfo(int Index, string Label, bool IsPrimary, int Width, int Height);
 
@@ -157,7 +157,7 @@ public sealed class MelvorOverlayToastBackend : IDisposable
 
         _thread = new Thread(MessageLoopThread)
         {
-            Name = "OSNotifications.OverlayToasts",
+            Name = "MI2Notifications.OverlayToasts",
             IsBackground = true
         };
         _thread.Start();

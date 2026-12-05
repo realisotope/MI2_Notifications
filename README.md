@@ -25,14 +25,14 @@ A standalone **Melvor Mod Loader** mod that displays Melvor Idle 2 notifications
 - Windows 10 or Windows 11
 
 **Steps:**
-1. Copy `release/OSNotifications.dll` into your game folder at:
+1. Copy `release/MI2Notifications.dll` into your game folder at:
    ```
-   <Melvor Idle 2>/mods/OSNotifications/OSNotifications.dll
+   <Melvor Idle 2>/mods/MI2Notifications/MI2Notifications.dll
    ```
 2. Launch Melvor Idle 2.
 3. Open the **Mods** menu (`F1`) → **MI2 Notifications** to configure and save your settings.
 
-Settings are saved to `mods/OSNotifications/settings.json`. To uninstall, delete the `mods/OSNotifications/` folder.
+Settings are saved to `mods/MI2Notifications/settings.json`. To uninstall, delete the `mods/MI2Notifications/` folder.
 
 ## Building from Source
 

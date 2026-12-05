@@ -3,7 +3,7 @@ using GamesByMalcs.Melvor2.GameMenus.PauseOverlay;
 using Godot;
 using MelvorModLoader;
 
-namespace OSNotifications;
+namespace MI2Notifications;
 
 /// <summary>
 /// Extracted RGBA8 pixel data and 9-slice margins from a Godot <see cref="StyleBoxTexture"/>.
