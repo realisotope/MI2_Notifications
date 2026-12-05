@@ -731,7 +731,10 @@ public sealed partial class NotificationBridge : IDisposable
                 skin,
                 durationSeconds: _settings.NotificationDurationSeconds,
                 sticky: isIdleSticky,
-                darkTheme: _settings.Style == NotificationStyle.MelvorOverlayDark);
+                darkTheme: _settings.Style == NotificationStyle.MelvorOverlayDark,
+                position: _settings.Position,
+                monitorIndex: _settings.MonitorIndex,
+                opacity: _settings.OpacityPercent / 100.0);
 
             if ((isIdleSticky || _settings.FlashTaskbar) && !isFocused)
                 _overlayBackend.FlashTaskbarUntilFocused();

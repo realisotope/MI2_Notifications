@@ -3,6 +3,8 @@ using System.Runtime.InteropServices;
 
 namespace OSNotifications;
 
+public sealed record DisplayMonitorInfo(int Index, string Label, bool IsPrimary, int Width, int Height);
+
 /// <summary>
 /// Custom native Win32 layered-window toast overlay styled with Melvor Idle 2's actual
 /// weathered frame, parchment paper plaque, and red close button sprites.
@@ -20,13 +22,17 @@ public sealed class MelvorOverlayToastBackend : IDisposable
         MelvorToastSkin? Skin,
         double DurationSeconds,
         bool Sticky,
-        bool DarkTheme);
+        bool DarkTheme,
+        NotificationPosition Position,
+        int MonitorIndex,
+        double Opacity);
 
     private sealed class ActiveToast
     {
         public nint Hwnd;
         public OverlayRequest Request = null!;
         public byte[] PremulBgra = null!;
+        public int X;
         public int CurrentY;
         public int TargetY;
         public double Alpha; // 0..1
@@ -37,8 +43,7 @@ public sealed class MelvorOverlayToastBackend : IDisposable
 
     private const int ToastWidth = 384;
     private const int ToastHeight = 86;
-    private const int ScreenMarginRight = 16;
-    private const int ScreenMarginBottom = 16;
+    private const int ScreenMargin = 16;
     private const int StackGap = 10;
     private const int MaxVisibleToasts = 4;
 
@@ -83,6 +88,7 @@ public sealed class MelvorOverlayToastBackend : IDisposable
     private const byte AC_SRC_OVER = 0x00;
     private const byte AC_SRC_ALPHA = 0x01;
     private const uint SPI_GETWORKAREA = 0x0030;
+    private const uint MONITORINFOF_PRIMARY = 0x00000001;
     private const uint TME_LEAVE = 0x00000002;
     private const uint BI_RGB = 0;
     private const uint DIB_RGB_COLORS = 0;
@@ -115,8 +121,31 @@ public sealed class MelvorOverlayToastBackend : IDisposable
     private string? _toastClassName;
     private bool _animTimerRunning;
     private bool _disposed;
+    private NotificationPosition _activePosition = NotificationPosition.BottomRight;
+    private int _activeMonitorIndex = -1;
 
     public bool IsSupported => OperatingSystem.IsWindows();
+
+    /// <summary>
+    /// Enumerates connected Windows displays sorted left-to-right (then top-to-bottom) for the monitor picker.
+    /// </summary>
+    public static List<DisplayMonitorInfo> GetMonitors()
+    {
+        var result = new List<DisplayMonitorInfo>();
+        if (!OperatingSystem.IsWindows())
+            return result;
+
+        List<(RECT Monitor, RECT Work, bool Primary)> raw = EnumerateMonitorRects();
+        for (int i = 0; i < raw.Count; i++)
+        {
+            var m = raw[i];
+            int w = m.Monitor.Right - m.Monitor.Left;
+            int h = m.Monitor.Bottom - m.Monitor.Top;
+            string suffix = m.Primary ? " (Primary)" : string.Empty;
+            result.Add(new DisplayMonitorInfo(i, $"Monitor {i + 1} - {w}x{h}{suffix}", m.Primary, w, h));
+        }
+        return result;
+    }
 
     public MelvorOverlayToastBackend(Func<nint> getGameWindowHandle, Action<string> log)
     {
@@ -240,7 +269,10 @@ public sealed class MelvorOverlayToastBackend : IDisposable
         MelvorToastSkin? skin,
         double durationSeconds,
         bool sticky,
-        bool darkTheme = false)
+        bool darkTheme = false,
+        NotificationPosition position = NotificationPosition.BottomRight,
+        int monitorIndex = -1,
+        double opacity = 1.0)
     {
         if (_disposed || !IsSupported || _ctrlHwnd == nint.Zero)
             return;
@@ -253,7 +285,10 @@ public sealed class MelvorOverlayToastBackend : IDisposable
             skin,
             Math.Clamp(durationSeconds, 1.0, 60.0),
             sticky,
-            darkTheme));
+            darkTheme,
+            position,
+            monitorIndex,
+            Math.Clamp(opacity, 0.2, 1.0)));
 
         PostMessageW(_ctrlHwnd, WM_APP_ENQUEUE, nint.Zero, nint.Zero);
     }
@@ -475,16 +510,22 @@ public sealed class MelvorOverlayToastBackend : IDisposable
 
     private void SpawnToast(OverlayRequest req)
     {
-        RECT workArea = GetWorkArea();
-        int x = workArea.Right - ToastWidth - ScreenMarginRight;
-        int startY = workArea.Bottom - ToastHeight - ScreenMarginBottom;
+        _activePosition = req.Position;
+        _activeMonitorIndex = req.MonitorIndex;
+
+        RECT workArea = GetWorkArea(_activeMonitorIndex);
+        int x = ComputeToastX(workArea, _activePosition);
+        bool isTop = IsTopPosition(_activePosition);
+        int anchorY = isTop
+            ? workArea.Top + ScreenMargin
+            : workArea.Bottom - ToastHeight - ScreenMargin;
 
         nint hwnd = CreateWindowExW(
             WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
             _toastClassName!,
             string.Empty,
             WS_POPUP,
-            x, startY, ToastWidth, ToastHeight,
+            x, anchorY, ToastWidth, ToastHeight,
             nint.Zero, nint.Zero, _hInstance, nint.Zero);
 
         if (hwnd == nint.Zero)
@@ -496,15 +537,16 @@ public sealed class MelvorOverlayToastBackend : IDisposable
             Hwnd = hwnd,
             Request = req,
             PremulBgra = bitmap,
-            CurrentY = startY + 14, // subtle slide-up entry
-            TargetY = startY,
+            X = x,
+            CurrentY = isTop ? anchorY - 14 : anchorY + 14, // subtle slide entry from edge
+            TargetY = anchorY,
             Alpha = 0.01,
             RemainingSeconds = req.DurationSeconds
         };
 
         _toasts.Add(toast);
         RecomputeTargetPositions();
-        UpdateLayeredVisual(toast, x);
+        UpdateLayeredVisual(toast);
         ShowWindow(hwnd, SW_SHOWNOACTIVATE);
 
         if (req.PlaySound)
@@ -515,19 +557,40 @@ public sealed class MelvorOverlayToastBackend : IDisposable
 
     private void RecomputeTargetPositions()
     {
-        RECT workArea = GetWorkArea();
-        int cursorY = workArea.Bottom - ScreenMarginBottom;
+        RECT workArea = GetWorkArea(_activeMonitorIndex);
+        int x = ComputeToastX(workArea, _activePosition);
+        bool isTop = IsTopPosition(_activePosition);
 
-        // Newest toast at the bottom, older toasts stacked upwards
-        for (int i = _toasts.Count - 1; i >= 0; i--)
+        if (isTop)
         {
-            ActiveToast t = _toasts[i];
-            if (t.IsFadingOut)
-                continue;
+            // Newest toast at the top, older toasts stacked downwards
+            int cursorY = workArea.Top + ScreenMargin;
+            for (int i = _toasts.Count - 1; i >= 0; i--)
+            {
+                ActiveToast t = _toasts[i];
+                if (t.IsFadingOut)
+                    continue;
 
-            cursorY -= ToastHeight;
-            t.TargetY = cursorY;
-            cursorY -= StackGap;
+                t.X = x;
+                t.TargetY = cursorY;
+                cursorY += ToastHeight + StackGap;
+            }
+        }
+        else
+        {
+            // Newest toast at the bottom, older toasts stacked upwards
+            int cursorY = workArea.Bottom - ScreenMargin;
+            for (int i = _toasts.Count - 1; i >= 0; i--)
+            {
+                ActiveToast t = _toasts[i];
+                if (t.IsFadingOut)
+                    continue;
+
+                cursorY -= ToastHeight;
+                t.X = x;
+                t.TargetY = cursorY;
+                cursorY -= StackGap;
+            }
         }
     }
 
@@ -540,8 +603,6 @@ public sealed class MelvorOverlayToastBackend : IDisposable
         }
 
         const double dt = AnimIntervalMs / 1000.0;
-        RECT workArea = GetWorkArea();
-        int x = workArea.Right - ToastWidth - ScreenMarginRight;
         bool needRelayout = false;
 
         for (int i = _toasts.Count - 1; i >= 0; i--)
@@ -590,7 +651,7 @@ public sealed class MelvorOverlayToastBackend : IDisposable
             }
 
             if (dirty)
-                UpdateLayeredVisual(t, x);
+                UpdateLayeredVisual(t);
         }
 
         if (needRelayout)
@@ -600,7 +661,7 @@ public sealed class MelvorOverlayToastBackend : IDisposable
             StopAnimTimer();
     }
 
-    private void UpdateLayeredVisual(ActiveToast toast, int x)
+    private void UpdateLayeredVisual(ActiveToast toast)
     {
         nint screenDc = GetDC(nint.Zero);
         nint memDc = CreateCompatibleDC(screenDc);
@@ -616,14 +677,14 @@ public sealed class MelvorOverlayToastBackend : IDisposable
             Marshal.Copy(toast.PremulBgra, 0, bitsPtr, toast.PremulBgra.Length);
             oldBitmap = SelectObject(memDc, hBitmap);
 
-            var ptDst = new POINT { x = x, y = toast.CurrentY };
+            var ptDst = new POINT { x = toast.X, y = toast.CurrentY };
             var sz = new SIZE { cx = ToastWidth, cy = ToastHeight };
             var ptSrc = new POINT { x = 0, y = 0 };
             var blend = new BLENDFUNCTION
             {
                 BlendOp = AC_SRC_OVER,
                 BlendFlags = 0,
-                SourceConstantAlpha = (byte)Math.Clamp((int)Math.Round(toast.Alpha * 255.0), 0, 255),
+                SourceConstantAlpha = (byte)Math.Clamp((int)Math.Round(toast.Alpha * toast.Request.Opacity * 255.0), 0, 255),
                 AlphaFormat = AC_SRC_ALPHA
             };
 
@@ -637,6 +698,19 @@ public sealed class MelvorOverlayToastBackend : IDisposable
             if (screenDc != nint.Zero) ReleaseDC(nint.Zero, screenDc);
         }
     }
+
+    private static bool IsTopPosition(NotificationPosition position) =>
+        position is NotificationPosition.TopLeft or NotificationPosition.TopCenter or NotificationPosition.TopRight;
+
+    private static int ComputeToastX(RECT workArea, NotificationPosition position) => position switch
+    {
+        NotificationPosition.BottomLeft or NotificationPosition.TopLeft =>
+            workArea.Left + ScreenMargin,
+        NotificationPosition.BottomCenter or NotificationPosition.TopCenter =>
+            workArea.Left + (workArea.Right - workArea.Left - ToastWidth) / 2,
+        _ =>
+            workArea.Right - ToastWidth - ScreenMargin
+    };
 
     // --- Software Compositing (Melvor 9-slice parchment + icon + alpha-safe text) ---
 
@@ -1170,8 +1244,34 @@ public sealed class MelvorOverlayToastBackend : IDisposable
         _ctrlHwnd = nint.Zero;
     }
 
-    private static RECT GetWorkArea()
+    private static List<(RECT Monitor, RECT Work, bool Primary)> EnumerateMonitorRects()
     {
+        var list = new List<(RECT Monitor, RECT Work, bool Primary)>();
+        EnumDisplayMonitors(nint.Zero, nint.Zero, (nint hMon, nint _, ref RECT _, nint _) =>
+        {
+            var mi = new MONITORINFO { cbSize = (uint)Marshal.SizeOf<MONITORINFO>() };
+            if (GetMonitorInfoW(hMon, ref mi))
+                list.Add((mi.rcMonitor, mi.rcWork, (mi.dwFlags & MONITORINFOF_PRIMARY) != 0));
+            return true;
+        }, nint.Zero);
+
+        list.Sort((a, b) =>
+        {
+            int cmpX = a.Monitor.Left.CompareTo(b.Monitor.Left);
+            return cmpX != 0 ? cmpX : a.Monitor.Top.CompareTo(b.Monitor.Top);
+        });
+        return list;
+    }
+
+    private static RECT GetWorkArea(int monitorIndex)
+    {
+        if (monitorIndex >= 0)
+        {
+            List<(RECT Monitor, RECT Work, bool Primary)> monitors = EnumerateMonitorRects();
+            if (monitorIndex < monitors.Count)
+                return monitors[monitorIndex].Work;
+        }
+
         RECT rect = default;
         if (SystemParametersInfoW(SPI_GETWORKAREA, 0, ref rect, 0))
             return rect;
@@ -1195,6 +1295,17 @@ public sealed class MelvorOverlayToastBackend : IDisposable
     // --- Win32 P/Invoke ---
 
     private delegate nint WndProcDelegate(nint hwnd, uint msg, nint wParam, nint lParam);
+
+    private delegate bool MonitorEnumProc(nint hMonitor, nint hdcMonitor, ref RECT lprcMonitor, nint dwData);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MONITORINFO
+    {
+        public uint cbSize;
+        public RECT rcMonitor;
+        public RECT rcWork;
+        public uint dwFlags;
+    }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct WNDCLASSEXW
@@ -1391,6 +1502,14 @@ public sealed class MelvorOverlayToastBackend : IDisposable
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SystemParametersInfoW(uint uiAction, uint uiParam, ref RECT pvParam, uint fWinIni);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool EnumDisplayMonitors(nint hdc, nint lprcClip, MonitorEnumProc lpfnEnum, nint dwData);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetMonitorInfoW(nint hMonitor, ref MONITORINFO lpmi);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

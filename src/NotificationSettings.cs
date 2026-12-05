@@ -9,6 +9,16 @@ public enum NotificationStyle
     MelvorOverlayDark
 }
 
+public enum NotificationPosition
+{
+    BottomRight,
+    BottomLeft,
+    BottomCenter,
+    TopRight,
+    TopLeft,
+    TopCenter
+}
+
 public enum NotificationCategory
 {
     SkillLevelUp,
@@ -39,17 +49,20 @@ public sealed class NotificationSettings
 
     // General
     public bool Enabled { get; set; } = true;
-    public NotificationStyle Style { get; set; } = NotificationStyle.MelvorOverlay;
+    public NotificationStyle Style { get; set; } = NotificationStyle.MelvorOverlayDark;
+    public NotificationPosition Position { get; set; } = NotificationPosition.BottomRight;
+    public int MonitorIndex { get; set; } = -1; // -1 = Primary Monitor
     public bool OnlyWhenUnfocused { get; set; } = true;
     public bool PlaySound { get; set; } = true;
     public bool FlashTaskbar { get; set; } = true;
     public bool ShowIcons { get; set; } = true;
     public bool IncludeCharacterName { get; set; } = true;
     public double NotificationDurationSeconds { get; set; } = 5.0;
+    public int OpacityPercent { get; set; } = 100;
 
     // Rate limiting
     public double GlobalCooldownSeconds { get; set; } = 2.0;
-    public double CategoryCooldownSeconds { get; set; } = 5.0;
+    public double CategoryCooldownSeconds { get; set; } = 6.0;
     public bool BypassRateLimitForCritical { get; set; } = true;
 
     // High-signal categories (on by default)
@@ -69,8 +82,8 @@ public sealed class NotificationSettings
     public bool NotifyOutOfFood { get; set; } = true;
     public bool NotifyOutOfRunesOrAmmo { get; set; } = true;
 
-    // Optional / high-frequency categories (off by default)
-    public bool NotifyQuestGoalCompleted { get; set; } = false;
+    // Optional / high-frequency categories
+    public bool NotifyQuestGoalCompleted { get; set; } = true;
     public bool NotifyItemGained { get; set; } = false;
     public bool NotifyCurrencyGained { get; set; } = false;
     public bool NotifyMusicTrackChanged { get; set; } = false;
@@ -149,7 +162,10 @@ public sealed class NotificationSettings
 
     public void Clamp()
     {
+        if (MonitorIndex < -1)
+            MonitorIndex = -1;
         NotificationDurationSeconds = Math.Clamp(NotificationDurationSeconds, 1.0, 30.0);
+        OpacityPercent = Math.Clamp(OpacityPercent, 20, 100);
         GlobalCooldownSeconds = Math.Clamp(GlobalCooldownSeconds, 0.0, 300.0);
         CategoryCooldownSeconds = Math.Clamp(CategoryCooldownSeconds, 0.0, 300.0);
         LowFoodThreshold = Math.Clamp(LowFoodThreshold, 1, 500);
@@ -160,12 +176,15 @@ public sealed class NotificationSettings
         var defaults = new NotificationSettings();
         Enabled = defaults.Enabled;
         Style = defaults.Style;
+        Position = defaults.Position;
+        MonitorIndex = defaults.MonitorIndex;
         OnlyWhenUnfocused = defaults.OnlyWhenUnfocused;
         PlaySound = defaults.PlaySound;
         FlashTaskbar = defaults.FlashTaskbar;
         ShowIcons = defaults.ShowIcons;
         IncludeCharacterName = defaults.IncludeCharacterName;
         NotificationDurationSeconds = defaults.NotificationDurationSeconds;
+        OpacityPercent = defaults.OpacityPercent;
 
         GlobalCooldownSeconds = defaults.GlobalCooldownSeconds;
         CategoryCooldownSeconds = defaults.CategoryCooldownSeconds;

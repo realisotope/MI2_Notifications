@@ -4,7 +4,7 @@ using MelvorModLoader;
 namespace OSNotifications;
 
 /// <summary>
-/// Draggable Melvor Idle 2-styled settings window for OS Notifications, matching ZenFishing's UI.
+/// Draggable Melvor Idle 2-styled settings window for MI2 Notifications, matching ZenFishing's UI.
 /// Uses MI2's warm charcoal-brown/parchment palette, compact CheckBox toggles, HSliders,
 /// and native Melvor textured action/cancel buttons.
 /// </summary>
@@ -69,8 +69,8 @@ public sealed class SettingsWindow
             return;
 
         _titleLabel.Text = string.IsNullOrEmpty(_modWindow.KeyLabel)
-            ? "OS Notifications"
-            : $"OS Notifications ({_modWindow.KeyLabel})";
+            ? "MI2 Notifications"
+            : $"MI2 Notifications ({_modWindow.KeyLabel})";
     }
 
     private void MarkDirty()
@@ -140,14 +140,17 @@ public sealed class SettingsWindow
 
         // Section 1: General
         vbox.AddChild(CreateSectionHeader("General"));
-        vbox.AddChild(CreateToggleRow("Enable OS Notifications", () => _settings.Enabled, v => _settings.Enabled = v));
+        vbox.AddChild(CreateToggleRow("Enable MI2 Notifications", () => _settings.Enabled, v => _settings.Enabled = v));
         vbox.AddChild(CreateStyleRow());
+        vbox.AddChild(CreateMonitorRow());
+        vbox.AddChild(CreatePositionRow());
         vbox.AddChild(CreateToggleRow("Only notify when unfocused", () => _settings.OnlyWhenUnfocused, v => _settings.OnlyWhenUnfocused = v));
         vbox.AddChild(CreateToggleRow("Play Windows notification sound", () => _settings.PlaySound, v => _settings.PlaySound = v));
         vbox.AddChild(CreateToggleRow("Flash taskbar icon when unfocused", () => _settings.FlashTaskbar, v => _settings.FlashTaskbar = v));
         vbox.AddChild(CreateToggleRow("Show Melvor icons in toasts", () => _settings.ShowIcons, v => _settings.ShowIcons = v));
         vbox.AddChild(CreateToggleRow("Include character name in title", () => _settings.IncludeCharacterName, v => _settings.IncludeCharacterName = v));
         vbox.AddChild(CreateSliderRow("Notification Duration (ignored for Idle)", "s", 1, 30, 0.5, () => _settings.NotificationDurationSeconds, v => _settings.NotificationDurationSeconds = v));
+        vbox.AddChild(CreateSliderRow("Notification Opacity", "%", 20, 100, 5, () => _settings.OpacityPercent, v => _settings.OpacityPercent = (int)Math.Round(v)));
 
         // Section 2: Rate Limiting
         vbox.AddChild(new HSeparator());
@@ -265,7 +268,7 @@ public sealed class SettingsWindow
 
         _titleLabel = new Label
         {
-            Text = "OS Notifications",
+            Text = "MI2 Notifications",
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -322,6 +325,96 @@ public sealed class SettingsWindow
         {
             if (GodotObject.IsInstanceValid(picker))
                 picker.Selected = (int)_settings.Style;
+        });
+
+        row.AddChild(picker);
+        return row;
+    }
+
+    private HBoxContainer CreateMonitorRow()
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 8);
+        row.AddChild(new Label
+        {
+            Text = "Display Monitor",
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            VerticalAlignment = VerticalAlignment.Center
+        });
+
+        var picker = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(180, 26)
+        };
+
+        void PopulateMonitors()
+        {
+            picker.Clear();
+            picker.AddItem("Primary Monitor", 0);
+            picker.SetItemMetadata(0, -1);
+
+            List<DisplayMonitorInfo> monitors = MelvorOverlayToastBackend.GetMonitors();
+            int selectedIdx = 0;
+            for (int i = 0; i < monitors.Count; i++)
+            {
+                DisplayMonitorInfo mon = monitors[i];
+                int itemIdx = i + 1;
+                picker.AddItem(mon.Label, itemIdx);
+                picker.SetItemMetadata(itemIdx, mon.Index);
+                if (_settings.MonitorIndex == mon.Index)
+                    selectedIdx = itemIdx;
+            }
+
+            picker.Selected = selectedIdx;
+        }
+
+        PopulateMonitors();
+        picker.ItemSelected += idx =>
+        {
+            _settings.MonitorIndex = picker.GetItemMetadata((int)idx).AsInt32();
+            MarkDirty();
+        };
+        _syncControls.Add(() =>
+        {
+            if (GodotObject.IsInstanceValid(picker))
+                PopulateMonitors();
+        });
+
+        row.AddChild(picker);
+        return row;
+    }
+
+    private HBoxContainer CreatePositionRow()
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 8);
+        row.AddChild(new Label
+        {
+            Text = "Notification Position",
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            VerticalAlignment = VerticalAlignment.Center
+        });
+
+        var picker = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(156, 26)
+        };
+        picker.AddItem("Bottom Right", (int)NotificationPosition.BottomRight);
+        picker.AddItem("Bottom Left", (int)NotificationPosition.BottomLeft);
+        picker.AddItem("Bottom Center", (int)NotificationPosition.BottomCenter);
+        picker.AddItem("Top Right", (int)NotificationPosition.TopRight);
+        picker.AddItem("Top Left", (int)NotificationPosition.TopLeft);
+        picker.AddItem("Top Center", (int)NotificationPosition.TopCenter);
+        picker.Selected = (int)_settings.Position;
+        picker.ItemSelected += idx =>
+        {
+            _settings.Position = (NotificationPosition)idx;
+            MarkDirty();
+        };
+        _syncControls.Add(() =>
+        {
+            if (GodotObject.IsInstanceValid(picker))
+                picker.Selected = (int)_settings.Position;
         });
 
         row.AddChild(picker);

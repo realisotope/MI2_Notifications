@@ -4,8 +4,8 @@ using MelvorModLoader;
 namespace OSNotifications;
 
 /// <summary>
-/// Melvor Idle 2 mod that forwards in-game notifications and idle/combat alerts
-/// to native Windows 10/11 OS notifications with game icons, focus filtering, and rate limiting.
+/// Melvor Idle 2 mod (MI2 Notifications) that displays in-game notifications and idle/combat alerts
+/// as Melvor-styled Windows 10/11 desktop toast overlays with icons, focus filtering, and rate limiting.
 /// </summary>
 public sealed class OSNotificationsMod : IMod
 {
@@ -31,13 +31,13 @@ public sealed class OSNotificationsMod : IMod
         var skinExtractor = new MelvorUiSpriteExtractor(ctx.Log);
         _bridge = new NotificationBridge(_settings, _overlayBackend, iconExtractor, skinExtractor, ctx.Log);
 
-        ModWindow modWindow = ctx.AddWindow("OS Notifications", ToggleSettings);
+        ModWindow modWindow = ctx.AddWindow("MI2 Notifications", ToggleSettings);
         _settingsWindow = new SettingsWindow(ctx, modWindow, _settings, settingsPath);
 
         ctx.Frame += OnFrame;
         AppDomain.CurrentDomain.ProcessExit += OnProcessExit;
 
-        ctx.Log($"OSNotifications v{ModVersion} loaded. Open 'OS Notifications' from the Mods menu (F1) to configure.");
+        ctx.Log($"MI2 Notifications v{ModVersion} loaded. Open 'MI2 Notifications' from the Mods menu (F1) to configure.");
     }
 
     private void OnFrame()
