@@ -6,13 +6,13 @@ A standalone **Melvor Mod Loader** mod that forwards Melvor Idle 2 notifications
 
 - **Native Windows 10 & 11 Toasts** — Zero external dependencies (single `.dll` using Win32 `Shell_NotifyIconW`).
 - **In-Game Icons** — Displays Melvor's actual skill, item, currency, mastery, and combat icons inside Windows toasts.
-- **Click-to-Focus** — Clicking a Windows notification (or double-clicking the tray icon) restores and focuses Melvor Idle 2.
-- **Focus & Sound Controls** — Optionally notify only when Melvor Idle 2 is unfocused, toggle Windows notification sound, and flash the taskbar icon.
-- **Rate Limiting** — Configurable global and per-category cooldowns, with an option for critical alerts (Death, Idle, Level Up) to bypass cooldowns.
+- **Click-to-Focus & Taskbar Flash** — Clicking a Windows notification (or double-clicking the tray icon) restores and brings Melvor Idle 2 directly to the foreground.
+- **Persistent Idle Alert** — When your character goes idle while unfocused, the taskbar icon flashes orange and the Idle notification stays visible until you click it or focus Melvor Idle 2.
+- **Notification Duration & Rate Limiting** — Configurable global display duration (ignored for the persistent Idle alert) plus global and per-category cooldowns.
 - **Per-Category Toggles** — Independently enable or disable:
   - *Bank & Combat Supplies (Default ON):* Bank Full (100%), Low Bank Space (99%+), Low Food (configurable threshold), Out of Food, Out of Runes or Ammo.
   - *High-Signal Alerts (Default ON):* Skill Level Up, Announcements (Quest Completed, Mastery Rank Up, etc.), New Item Found, Quest Step Completed, Mastery Guild Task Completed, Player Died in Combat, Character Went Idle.
-  - *Optional / High-Frequency (Default OFF):* Quest Goal Completed, Mastery Guild Task Progressed, Item Gained, Currency Gained, Music Track Changed.
+  - *Optional / High-Frequency (Default OFF):* Quest Goal Completed, Item Gained, Currency Gained, Music Track Changed.
 - **Offline Progress Safe** — Automatically ignores events while offline progress is being computed.
 
 ## Installation

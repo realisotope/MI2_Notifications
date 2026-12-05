@@ -149,6 +149,7 @@ public sealed class SettingsWindow
         vbox.AddChild(CreateToggleRow("Flash taskbar icon when unfocused", () => _settings.FlashTaskbar, v => _settings.FlashTaskbar = v));
         vbox.AddChild(CreateToggleRow("Show Melvor icons in toasts", () => _settings.ShowIcons, v => _settings.ShowIcons = v));
         vbox.AddChild(CreateToggleRow("Include character name in title", () => _settings.IncludeCharacterName, v => _settings.IncludeCharacterName = v));
+        vbox.AddChild(CreateSliderRow("Notification Duration (ignored for Idle)", "s", 1, 30, 0.5, () => _settings.NotificationDurationSeconds, v => _settings.NotificationDurationSeconds = v));
 
         // Section 2: Rate Limiting
         vbox.AddChild(new HSeparator());
@@ -178,11 +179,10 @@ public sealed class SettingsWindow
         vbox.AddChild(CreateToggleRow("Player Died in Combat", () => _settings.NotifyPlayerDied, v => _settings.NotifyPlayerDied = v));
         vbox.AddChild(CreateToggleRow("Character Went Idle", () => _settings.NotifyActionStoppedIdle, v => _settings.NotifyActionStoppedIdle = v));
 
-        // Section 4: Optional / High-Frequency Alerts
+        // Section 5: Optional / High-Frequency Alerts
         vbox.AddChild(new HSeparator());
         vbox.AddChild(CreateSectionHeader("Optional / High-Frequency"));
         vbox.AddChild(CreateToggleRow("Quest Goal Completed", () => _settings.NotifyQuestGoalCompleted, v => _settings.NotifyQuestGoalCompleted = v));
-        vbox.AddChild(CreateToggleRow("Mastery Guild Task Progressed", () => _settings.NotifyMasteryTaskProgressed, v => _settings.NotifyMasteryTaskProgressed = v));
         vbox.AddChild(CreateToggleRow("Item Gained (frequent)", () => _settings.NotifyItemGained, v => _settings.NotifyItemGained = v));
         vbox.AddChild(CreateToggleRow("Currency Gained (frequent)", () => _settings.NotifyCurrencyGained, v => _settings.NotifyCurrencyGained = v));
         vbox.AddChild(CreateToggleRow("Music Track Changed", () => _settings.NotifyMusicTrackChanged, v => _settings.NotifyMusicTrackChanged = v));

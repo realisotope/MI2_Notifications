@@ -11,7 +11,6 @@ public enum NotificationCategory
     QuestStepCompleted,
     QuestGoalCompleted,
     MasteryTaskCompleted,
-    MasteryTaskProgressed,
     PlayerDied,
     ActionStoppedIdle,
     BankFull,
@@ -39,6 +38,7 @@ public sealed class NotificationSettings
     public bool FlashTaskbar { get; set; } = true;
     public bool ShowIcons { get; set; } = true;
     public bool IncludeCharacterName { get; set; } = true;
+    public double NotificationDurationSeconds { get; set; } = 5.0;
 
     // Rate limiting
     public double GlobalCooldownSeconds { get; set; } = 2.0;
@@ -64,7 +64,6 @@ public sealed class NotificationSettings
 
     // Optional / high-frequency categories (off by default)
     public bool NotifyQuestGoalCompleted { get; set; } = false;
-    public bool NotifyMasteryTaskProgressed { get; set; } = false;
     public bool NotifyItemGained { get; set; } = false;
     public bool NotifyCurrencyGained { get; set; } = false;
     public bool NotifyMusicTrackChanged { get; set; } = false;
@@ -77,7 +76,6 @@ public sealed class NotificationSettings
         NotificationCategory.QuestStepCompleted => NotifyQuestStepCompleted,
         NotificationCategory.QuestGoalCompleted => NotifyQuestGoalCompleted,
         NotificationCategory.MasteryTaskCompleted => NotifyMasteryTaskCompleted,
-        NotificationCategory.MasteryTaskProgressed => NotifyMasteryTaskProgressed,
         NotificationCategory.PlayerDied => NotifyPlayerDied,
         NotificationCategory.ActionStoppedIdle => NotifyActionStoppedIdle,
         NotificationCategory.BankFull => NotifyBankFull,
@@ -142,6 +140,7 @@ public sealed class NotificationSettings
 
     public void Clamp()
     {
+        NotificationDurationSeconds = Math.Clamp(NotificationDurationSeconds, 1.0, 30.0);
         GlobalCooldownSeconds = Math.Clamp(GlobalCooldownSeconds, 0.0, 300.0);
         CategoryCooldownSeconds = Math.Clamp(CategoryCooldownSeconds, 0.0, 300.0);
         LowFoodThreshold = Math.Clamp(LowFoodThreshold, 1, 500);
@@ -156,6 +155,7 @@ public sealed class NotificationSettings
         FlashTaskbar = defaults.FlashTaskbar;
         ShowIcons = defaults.ShowIcons;
         IncludeCharacterName = defaults.IncludeCharacterName;
+        NotificationDurationSeconds = defaults.NotificationDurationSeconds;
 
         GlobalCooldownSeconds = defaults.GlobalCooldownSeconds;
         CategoryCooldownSeconds = defaults.CategoryCooldownSeconds;
@@ -177,7 +177,6 @@ public sealed class NotificationSettings
         NotifyOutOfRunesOrAmmo = defaults.NotifyOutOfRunesOrAmmo;
 
         NotifyQuestGoalCompleted = defaults.NotifyQuestGoalCompleted;
-        NotifyMasteryTaskProgressed = defaults.NotifyMasteryTaskProgressed;
         NotifyItemGained = defaults.NotifyItemGained;
         NotifyCurrencyGained = defaults.NotifyCurrencyGained;
         NotifyMusicTrackChanged = defaults.NotifyMusicTrackChanged;

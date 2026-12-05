@@ -66,6 +66,7 @@ public sealed partial class NotificationBridge : IDisposable
     private string? _lowFoodAlertedItemId;
     private string? _outOfFoodAlertedItemId;
     private string? _outOfRunesAlertedKey;
+    private bool _hasStickyIdleNotification;
 
     [GeneratedRegex(@"\[/?[a-zA-Z0-9_=,#\s\.-]+\]", RegexOptions.Compiled)]
     private static partial Regex BbCodeRegex();
@@ -94,6 +95,12 @@ public sealed partial class NotificationBridge : IDisposable
         {
             _rebindCheckFrames = 0;
             SyncBindings();
+        }
+
+        if (_hasStickyIdleNotification && DisplayServer.WindowIsFocused())
+        {
+            _hasStickyIdleNotification = false;
+            _backend.ClearStickyToast();
         }
 
         CheckPendingIdle();
@@ -208,7 +215,6 @@ public sealed partial class NotificationBridge : IDisposable
         _boundRequestor.QuestStepCompletedNotificationRequested += OnQuestStepCompleted;
         _boundRequestor.QuestTaskGoalCompletedNotificationRequested += OnQuestGoalCompleted;
         _boundRequestor.MasteryGuildTaskCompletedNotificationRequested += OnMasteryTaskCompleted;
-        _boundRequestor.MasteryGuildTaskProgressedNotificationRequested += OnMasteryTaskProgressed;
         _boundRequestor.ItemNotificationRequested += OnItemNotification;
         _boundRequestor.CurrencyNotificationRequested += OnCurrencyNotification;
         _boundRequestor.MusicNotificationRequested += OnMusicNotification;
@@ -277,7 +283,6 @@ public sealed partial class NotificationBridge : IDisposable
             _boundRequestor.QuestStepCompletedNotificationRequested -= OnQuestStepCompleted;
             _boundRequestor.QuestTaskGoalCompletedNotificationRequested -= OnQuestGoalCompleted;
             _boundRequestor.MasteryGuildTaskCompletedNotificationRequested -= OnMasteryTaskCompleted;
-            _boundRequestor.MasteryGuildTaskProgressedNotificationRequested -= OnMasteryTaskProgressed;
             _boundRequestor.ItemNotificationRequested -= OnItemNotification;
             _boundRequestor.CurrencyNotificationRequested -= OnCurrencyNotification;
             _boundRequestor.MusicNotificationRequested -= OnMusicNotification;
@@ -397,19 +402,6 @@ public sealed partial class NotificationBridge : IDisposable
             e.Task.Task.Media));
     }
 
-    private void OnMasteryTaskProgressed(object? sender, MasteryTaskProgressedNotificationEventArgs e)
-    {
-        if (ShouldIgnoreEvent(NotificationCategory.MasteryTaskProgressed))
-            return;
-
-        string desc = GetMasteryTaskDescription(e.Task);
-        _pending.Enqueue(new PendingNotification(
-            NotificationCategory.MasteryTaskProgressed,
-            "Mastery Guild Task Progressed",
-            desc,
-            e.Task.Task.Media));
-    }
-
     private void OnItemNotification(object? sender, ItemNotificationEventArgs e)
     {
         if (ShouldIgnoreEvent(NotificationCategory.ItemGained))
@@ -471,6 +463,11 @@ public sealed partial class NotificationBridge : IDisposable
     private void OnActionStarted(object? sender, ActionStartedEventArgs e)
     {
         _pendingIdleCheckUtc = null;
+        if (_hasStickyIdleNotification)
+        {
+            _hasStickyIdleNotification = false;
+            _backend.ClearStickyToast();
+        }
     }
 
     private void OnActionStopped(object? sender, ActionStoppedEventArgs e)
@@ -737,10 +734,20 @@ public sealed partial class NotificationBridge : IDisposable
                 ? _iconExtractor.Extract(item.IconTexture)
                 : null;
 
-            _backend.ShowToast(title, item.Body, _settings.PlaySound, iconData);
+            bool isIdleSticky = item.Category == NotificationCategory.ActionStoppedIdle && !isFocused;
+            if (isIdleSticky)
+                _hasStickyIdleNotification = true;
 
-            if (_settings.FlashTaskbar && !isFocused)
-                DisplayServer.WindowRequestAttention();
+            _backend.ShowToast(
+                title,
+                item.Body,
+                _settings.PlaySound,
+                iconData,
+                durationSeconds: _settings.NotificationDurationSeconds,
+                sticky: isIdleSticky);
+
+            if ((isIdleSticky || _settings.FlashTaskbar) && !isFocused)
+                _backend.FlashTaskbarUntilFocused();
 
             _lastGlobalSentUtc = now;
             _lastCategorySentUtc[item.Category] = now;
