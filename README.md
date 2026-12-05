@@ -10,8 +10,9 @@ A standalone **Melvor Mod Loader** mod that forwards Melvor Idle 2 notifications
 - **Focus & Sound Controls** — Optionally notify only when Melvor Idle 2 is unfocused, toggle Windows notification sound, and flash the taskbar icon.
 - **Rate Limiting** — Configurable global and per-category cooldowns, with an option for critical alerts (Death, Idle, Level Up) to bypass cooldowns.
 - **Per-Category Toggles** — Independently enable or disable:
-  - *Default ON:* Skill Level Up, Announcements (Quest Completed, Mastery Rank Up, etc.), New Item Found, Quest Step Completed, Mastery Guild Task Completed, Player Died in Combat, Character Went Idle.
-  - *Default OFF:* Quest Goal Completed, Mastery Guild Task Progressed, Item Gained, Currency Gained, Music Track Changed.
+  - *Bank & Combat Supplies (Default ON):* Bank Full (100%), Low Bank Space (99%+), Low Food (configurable threshold), Out of Food, Out of Runes or Ammo.
+  - *High-Signal Alerts (Default ON):* Skill Level Up, Announcements (Quest Completed, Mastery Rank Up, etc.), New Item Found, Quest Step Completed, Mastery Guild Task Completed, Player Died in Combat, Character Went Idle.
+  - *Optional / High-Frequency (Default OFF):* Quest Goal Completed, Mastery Guild Task Progressed, Item Gained, Currency Gained, Music Track Changed.
 - **Offline Progress Safe** — Automatically ignores events while offline progress is being computed.
 
 ## Installation

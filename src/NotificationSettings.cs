@@ -14,6 +14,11 @@ public enum NotificationCategory
     MasteryTaskProgressed,
     PlayerDied,
     ActionStoppedIdle,
+    BankFull,
+    LowBankSpace,
+    LowFood,
+    OutOfFood,
+    OutOfRunesOrAmmo,
     ItemGained,
     CurrencyGained,
     MusicTrackChanged
@@ -49,6 +54,14 @@ public sealed class NotificationSettings
     public bool NotifyPlayerDied { get; set; } = true;
     public bool NotifyActionStoppedIdle { get; set; } = true;
 
+    // Bank & Combat Supply Alerts (on by default)
+    public bool NotifyBankFull { get; set; } = true;
+    public bool NotifyLowBankSpace { get; set; } = true;
+    public bool NotifyLowFood { get; set; } = true;
+    public int LowFoodThreshold { get; set; } = 10;
+    public bool NotifyOutOfFood { get; set; } = true;
+    public bool NotifyOutOfRunesOrAmmo { get; set; } = true;
+
     // Optional / high-frequency categories (off by default)
     public bool NotifyQuestGoalCompleted { get; set; } = false;
     public bool NotifyMasteryTaskProgressed { get; set; } = false;
@@ -67,6 +80,11 @@ public sealed class NotificationSettings
         NotificationCategory.MasteryTaskProgressed => NotifyMasteryTaskProgressed,
         NotificationCategory.PlayerDied => NotifyPlayerDied,
         NotificationCategory.ActionStoppedIdle => NotifyActionStoppedIdle,
+        NotificationCategory.BankFull => NotifyBankFull,
+        NotificationCategory.LowBankSpace => NotifyLowBankSpace,
+        NotificationCategory.LowFood => NotifyLowFood,
+        NotificationCategory.OutOfFood => NotifyOutOfFood,
+        NotificationCategory.OutOfRunesOrAmmo => NotifyOutOfRunesOrAmmo,
         NotificationCategory.ItemGained => NotifyItemGained,
         NotificationCategory.CurrencyGained => NotifyCurrencyGained,
         NotificationCategory.MusicTrackChanged => NotifyMusicTrackChanged,
@@ -76,7 +94,10 @@ public sealed class NotificationSettings
     public bool IsCriticalCategory(NotificationCategory category) =>
         category is NotificationCategory.PlayerDied
             or NotificationCategory.ActionStoppedIdle
-            or NotificationCategory.SkillLevelUp;
+            or NotificationCategory.SkillLevelUp
+            or NotificationCategory.BankFull
+            or NotificationCategory.OutOfFood
+            or NotificationCategory.OutOfRunesOrAmmo;
 
     public static NotificationSettings Load(string filePath, Action<string> log)
     {
@@ -123,6 +144,7 @@ public sealed class NotificationSettings
     {
         GlobalCooldownSeconds = Math.Clamp(GlobalCooldownSeconds, 0.0, 300.0);
         CategoryCooldownSeconds = Math.Clamp(CategoryCooldownSeconds, 0.0, 300.0);
+        LowFoodThreshold = Math.Clamp(LowFoodThreshold, 1, 500);
     }
 
     public void ResetDefaults()
@@ -146,6 +168,13 @@ public sealed class NotificationSettings
         NotifyMasteryTaskCompleted = defaults.NotifyMasteryTaskCompleted;
         NotifyPlayerDied = defaults.NotifyPlayerDied;
         NotifyActionStoppedIdle = defaults.NotifyActionStoppedIdle;
+
+        NotifyBankFull = defaults.NotifyBankFull;
+        NotifyLowBankSpace = defaults.NotifyLowBankSpace;
+        NotifyLowFood = defaults.NotifyLowFood;
+        LowFoodThreshold = defaults.LowFoodThreshold;
+        NotifyOutOfFood = defaults.NotifyOutOfFood;
+        NotifyOutOfRunesOrAmmo = defaults.NotifyOutOfRunesOrAmmo;
 
         NotifyQuestGoalCompleted = defaults.NotifyQuestGoalCompleted;
         NotifyMasteryTaskProgressed = defaults.NotifyMasteryTaskProgressed;

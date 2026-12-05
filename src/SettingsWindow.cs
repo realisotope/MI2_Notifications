@@ -155,9 +155,19 @@ public sealed class SettingsWindow
         vbox.AddChild(CreateSectionHeader("Rate Limiting"));
         vbox.AddChild(CreateSliderRow("Global Cooldown", "s", 0, 60, 0.5, () => _settings.GlobalCooldownSeconds, v => _settings.GlobalCooldownSeconds = v));
         vbox.AddChild(CreateSliderRow("Per-Category Cooldown", "s", 0, 120, 1.0, () => _settings.CategoryCooldownSeconds, v => _settings.CategoryCooldownSeconds = v));
-        vbox.AddChild(CreateToggleRow("Bypass cooldown for Death / Idle / Level Up", () => _settings.BypassRateLimitForCritical, v => _settings.BypassRateLimitForCritical = v));
+        vbox.AddChild(CreateToggleRow("Bypass cooldown for critical alerts", () => _settings.BypassRateLimitForCritical, v => _settings.BypassRateLimitForCritical = v));
 
-        // Section 3: High-Signal Alerts
+        // Section 3: Bank & Combat Supplies
+        vbox.AddChild(new HSeparator());
+        vbox.AddChild(CreateSectionHeader("Bank & Combat Supplies"));
+        vbox.AddChild(CreateToggleRow("Bank Full (100%)", () => _settings.NotifyBankFull, v => _settings.NotifyBankFull = v));
+        vbox.AddChild(CreateToggleRow("Low Bank Space (99%+)", () => _settings.NotifyLowBankSpace, v => _settings.NotifyLowBankSpace = v));
+        vbox.AddChild(CreateToggleRow("Low Food", () => _settings.NotifyLowFood, v => _settings.NotifyLowFood = v));
+        vbox.AddChild(CreateSliderRow("Low Food Threshold", "", 1, 100, 1, () => _settings.LowFoodThreshold, v => _settings.LowFoodThreshold = (int)Math.Round(v)));
+        vbox.AddChild(CreateToggleRow("Out of Food", () => _settings.NotifyOutOfFood, v => _settings.NotifyOutOfFood = v));
+        vbox.AddChild(CreateToggleRow("Out of Runes or Ammo", () => _settings.NotifyOutOfRunesOrAmmo, v => _settings.NotifyOutOfRunesOrAmmo = v));
+
+        // Section 4: High-Signal Alerts
         vbox.AddChild(new HSeparator());
         vbox.AddChild(CreateSectionHeader("High-Signal Alerts"));
         vbox.AddChild(CreateToggleRow("Skill Level Up", () => _settings.NotifySkillLevelUp, v => _settings.NotifySkillLevelUp = v));
