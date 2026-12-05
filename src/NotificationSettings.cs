@@ -124,4 +124,33 @@ public sealed class NotificationSettings
         GlobalCooldownSeconds = Math.Clamp(GlobalCooldownSeconds, 0.0, 300.0);
         CategoryCooldownSeconds = Math.Clamp(CategoryCooldownSeconds, 0.0, 300.0);
     }
+
+    public void ResetDefaults()
+    {
+        var defaults = new NotificationSettings();
+        Enabled = defaults.Enabled;
+        OnlyWhenUnfocused = defaults.OnlyWhenUnfocused;
+        PlaySound = defaults.PlaySound;
+        FlashTaskbar = defaults.FlashTaskbar;
+        ShowIcons = defaults.ShowIcons;
+        IncludeCharacterName = defaults.IncludeCharacterName;
+
+        GlobalCooldownSeconds = defaults.GlobalCooldownSeconds;
+        CategoryCooldownSeconds = defaults.CategoryCooldownSeconds;
+        BypassRateLimitForCritical = defaults.BypassRateLimitForCritical;
+
+        NotifySkillLevelUp = defaults.NotifySkillLevelUp;
+        NotifyAnnouncements = defaults.NotifyAnnouncements;
+        NotifyNewItemFound = defaults.NotifyNewItemFound;
+        NotifyQuestStepCompleted = defaults.NotifyQuestStepCompleted;
+        NotifyMasteryTaskCompleted = defaults.NotifyMasteryTaskCompleted;
+        NotifyPlayerDied = defaults.NotifyPlayerDied;
+        NotifyActionStoppedIdle = defaults.NotifyActionStoppedIdle;
+
+        NotifyQuestGoalCompleted = defaults.NotifyQuestGoalCompleted;
+        NotifyMasteryTaskProgressed = defaults.NotifyMasteryTaskProgressed;
+        NotifyItemGained = defaults.NotifyItemGained;
+        NotifyCurrencyGained = defaults.NotifyCurrencyGained;
+        NotifyMusicTrackChanged = defaults.NotifyMusicTrackChanged;
+    }
 }

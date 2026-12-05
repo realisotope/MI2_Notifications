@@ -4,7 +4,9 @@ using MelvorModLoader;
 namespace OSNotifications;
 
 /// <summary>
-/// Godot 4 settings panel for OS Notifications, accessible via the MelvorModLoader Mods menu (F1).
+/// Draggable Melvor Idle 2-styled settings window for OS Notifications, matching ZenFishing's UI.
+/// Uses MI2's warm charcoal-brown/parchment palette, compact CheckBox toggles, HSliders,
+/// and native Melvor textured action/cancel buttons.
 /// </summary>
 public sealed class SettingsWindow
 {
@@ -14,9 +16,14 @@ public sealed class SettingsWindow
     private readonly string _settingsPath;
     private readonly Action _onTestNotification;
 
+    private readonly List<Action> _syncControls = new();
+
     private CanvasLayer? _layer;
-    private Button? _closeButton;
-    private Label? _statusLabel;
+    private PanelContainer? _panel;
+    private Label? _titleLabel;
+    private Button? _testButton;
+    private bool _isDragging;
+    private Vector2 _dragOffset;
 
     public SettingsWindow(
         ModContext ctx,
@@ -31,291 +38,334 @@ public sealed class SettingsWindow
         _settingsPath = settingsPath;
         _onTestNotification = onTestNotification;
 
-        _modWindow.Changed += UpdateCloseLabel;
+        _modWindow.Changed += UpdateTitleLabel;
     }
 
     public void Toggle()
     {
-        if (_layer == null)
-            BuildPanel();
-
-        _layer!.Visible = !_layer.Visible;
-        if (_layer.Visible)
+        if (_panel != null && GodotObject.IsInstanceValid(_panel))
         {
-            UpdateCloseLabel();
-            SetStatus(string.Empty);
+            _panel.Visible = !_panel.Visible;
+            if (_panel.Visible)
+            {
+                SyncControlsFromSettings();
+                UpdateTitleLabel();
+                if (_testButton != null && GodotObject.IsInstanceValid(_testButton))
+                    _testButton.Text = "Send Test Notification";
+            }
+            return;
+        }
+
+        BuildPanel();
+    }
+
+    private void SyncControlsFromSettings()
+    {
+        foreach (Action sync in _syncControls)
+        {
+            sync();
         }
     }
 
-    private void UpdateCloseLabel()
+    private void UpdateTitleLabel()
     {
-        if (_closeButton == null)
+        if (_titleLabel == null || !GodotObject.IsInstanceValid(_titleLabel))
             return;
 
-        _closeButton.Text = string.IsNullOrEmpty(_modWindow.KeyLabel)
-            ? "Close"
-            : $"Close ({_modWindow.KeyLabel})";
+        _titleLabel.Text = string.IsNullOrEmpty(_modWindow.KeyLabel)
+            ? "OS Notifications"
+            : $"OS Notifications ({_modWindow.KeyLabel})";
     }
 
     private void SaveSettings()
     {
         _settings.Save(_settingsPath, _ctx.Log);
-        SetStatus("Saved.");
-    }
-
-    private void SetStatus(string text)
-    {
-        if (_statusLabel != null)
-            _statusLabel.Text = text;
     }
 
     private void BuildPanel()
     {
-        _layer = new CanvasLayer { Layer = 100, Visible = false };
+        Window? root = _ctx.Tree.Root;
+        if (root == null)
+            return;
 
-        var backdrop = new ColorRect
+        _syncControls.Clear();
+
+        _layer = new CanvasLayer { Layer = 100 };
+        root.AddChild(_layer);
+
+        _panel = new PanelContainer
         {
-            Color = new Color(0f, 0f, 0f, 0.45f),
-            MouseFilter = Control.MouseFilterEnum.Stop
+            CustomMinimumSize = new Vector2(400, 0),
+            Position = new Vector2(110, 72)
         };
-        backdrop.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        _layer.AddChild(backdrop);
 
-        var center = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        _layer.AddChild(center);
-
-        var panel = new PanelContainer
+        // Melvor warm charcoal-brown card with bronze border
+        var panelStyle = new StyleBoxFlat
         {
-            CustomMinimumSize = new Vector2(540, 560)
+            BgColor = new Color(0.14f, 0.12f, 0.10f, 0.97f),
+            BorderColor = new Color(0.38f, 0.30f, 0.20f, 0.95f),
+            ShadowColor = new Color(0f, 0f, 0f, 0.55f),
+            ShadowSize = 10
         };
-        var box = new StyleBoxFlat
-        {
-            BgColor = new Color(0.08f, 0.09f, 0.12f, 0.98f),
-            BorderColor = new Color(0.88f, 0.72f, 0.32f, 0.9f)
-        };
-        box.SetBorderWidthAll(1);
-        box.SetCornerRadiusAll(8);
-        box.SetContentMarginAll(18);
-        panel.AddThemeStyleboxOverride("panel", box);
-        center.AddChild(panel);
+        panelStyle.SetBorderWidthAll(2);
+        panelStyle.SetCornerRadiusAll(5);
+        _panel.AddThemeStyleboxOverride("panel", panelStyle);
+        _layer.AddChild(_panel);
 
-        var root = new VBoxContainer();
-        root.AddThemeConstantOverride("separation", 10);
-        panel.AddChild(root);
+        var outerVbox = new VBoxContainer();
+        outerVbox.AddThemeConstantOverride("separation", 0);
+        _panel.AddChild(outerVbox);
 
-        // Header
-        var header = new HBoxContainer();
-        var title = new Label
-        {
-            Text = "OS Notifications (Windows 10 / 11)",
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
-        };
-        title.AddThemeFontSizeOverride("font_size", 18);
-        title.AddThemeColorOverride("font_color", new Color(0.95f, 0.82f, 0.42f));
-        header.AddChild(title);
+        // Draggable warm-wood header banner
+        outerVbox.AddChild(BuildHeaderBanner());
 
-        _closeButton = CreateStyledButton("Close", () => _layer.Visible = false);
-        header.AddChild(_closeButton);
-        root.AddChild(header);
-        root.AddChild(new HSeparator());
-
-        // Scrollable content
+        // Scrollable content area
         var scroll = new ScrollContainer
         {
-            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(400, 520),
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
         };
-        root.AddChild(scroll);
+        outerVbox.AddChild(scroll);
 
-        var body = new VBoxContainer
+        var contentMargin = new MarginContainer
         {
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
         };
-        body.AddThemeConstantOverride("separation", 8);
-        scroll.AddChild(body);
+        contentMargin.AddThemeConstantOverride("margin_left", 14);
+        contentMargin.AddThemeConstantOverride("margin_right", 14);
+        contentMargin.AddThemeConstantOverride("margin_top", 10);
+        contentMargin.AddThemeConstantOverride("margin_bottom", 10);
+        scroll.AddChild(contentMargin);
 
-        // --- General ---
-        AddSectionHeader(body, "General");
-        AddToggle(body, "Enable OS Notifications", _settings.Enabled, v => _settings.Enabled = v);
-        AddToggle(body, "Only notify when Melvor Idle 2 is not focused", _settings.OnlyWhenUnfocused, v => _settings.OnlyWhenUnfocused = v);
-        AddToggle(body, "Play Windows notification sound", _settings.PlaySound, v => _settings.PlaySound = v);
-        AddToggle(body, "Flash taskbar icon when unfocused", _settings.FlashTaskbar, v => _settings.FlashTaskbar = v);
-        AddToggle(body, "Show Melvor skill & item icons in toasts", _settings.ShowIcons, v => _settings.ShowIcons = v);
-        AddToggle(body, "Include character name in notification title", _settings.IncludeCharacterName, v => _settings.IncludeCharacterName = v);
+        var vbox = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        vbox.AddThemeConstantOverride("separation", 6);
+        contentMargin.AddChild(vbox);
 
-        body.AddChild(new HSeparator());
+        // Section 1: General
+        vbox.AddChild(CreateSectionHeader("General"));
+        vbox.AddChild(CreateToggleRow("Enable OS Notifications", () => _settings.Enabled, v => _settings.Enabled = v));
+        vbox.AddChild(CreateToggleRow("Only notify when unfocused", () => _settings.OnlyWhenUnfocused, v => _settings.OnlyWhenUnfocused = v));
+        vbox.AddChild(CreateToggleRow("Play Windows notification sound", () => _settings.PlaySound, v => _settings.PlaySound = v));
+        vbox.AddChild(CreateToggleRow("Flash taskbar icon when unfocused", () => _settings.FlashTaskbar, v => _settings.FlashTaskbar = v));
+        vbox.AddChild(CreateToggleRow("Show Melvor icons in toasts", () => _settings.ShowIcons, v => _settings.ShowIcons = v));
+        vbox.AddChild(CreateToggleRow("Include character name in title", () => _settings.IncludeCharacterName, v => _settings.IncludeCharacterName = v));
 
-        // --- Rate Limiting ---
-        AddSectionHeader(body, "Rate Limiting");
-        AddNumberInput(body, "Global cooldown (seconds)", _settings.GlobalCooldownSeconds, 0, 300, 0.5, v => _settings.GlobalCooldownSeconds = v);
-        AddNumberInput(body, "Per-category cooldown (seconds)", _settings.CategoryCooldownSeconds, 0, 300, 0.5, v => _settings.CategoryCooldownSeconds = v);
-        AddToggle(body, "Bypass rate limit for critical alerts (Death, Idle, Level Up)", _settings.BypassRateLimitForCritical, v => _settings.BypassRateLimitForCritical = v);
+        // Section 2: Rate Limiting
+        vbox.AddChild(new HSeparator());
+        vbox.AddChild(CreateSectionHeader("Rate Limiting"));
+        vbox.AddChild(CreateSliderRow("Global Cooldown", "s", 0, 60, 0.5, () => _settings.GlobalCooldownSeconds, v => _settings.GlobalCooldownSeconds = v));
+        vbox.AddChild(CreateSliderRow("Per-Category Cooldown", "s", 0, 120, 1.0, () => _settings.CategoryCooldownSeconds, v => _settings.CategoryCooldownSeconds = v));
+        vbox.AddChild(CreateToggleRow("Bypass cooldown for Death / Idle / Level Up", () => _settings.BypassRateLimitForCritical, v => _settings.BypassRateLimitForCritical = v));
 
-        body.AddChild(new HSeparator());
+        // Section 3: High-Signal Alerts
+        vbox.AddChild(new HSeparator());
+        vbox.AddChild(CreateSectionHeader("High-Signal Alerts"));
+        vbox.AddChild(CreateToggleRow("Skill Level Up", () => _settings.NotifySkillLevelUp, v => _settings.NotifySkillLevelUp = v));
+        vbox.AddChild(CreateToggleRow("Announcements (Quests, Rank-Ups)", () => _settings.NotifyAnnouncements, v => _settings.NotifyAnnouncements = v));
+        vbox.AddChild(CreateToggleRow("New Item Found", () => _settings.NotifyNewItemFound, v => _settings.NotifyNewItemFound = v));
+        vbox.AddChild(CreateToggleRow("Quest Step Completed", () => _settings.NotifyQuestStepCompleted, v => _settings.NotifyQuestStepCompleted = v));
+        vbox.AddChild(CreateToggleRow("Mastery Guild Task Completed", () => _settings.NotifyMasteryTaskCompleted, v => _settings.NotifyMasteryTaskCompleted = v));
+        vbox.AddChild(CreateToggleRow("Player Died in Combat", () => _settings.NotifyPlayerDied, v => _settings.NotifyPlayerDied = v));
+        vbox.AddChild(CreateToggleRow("Character Went Idle", () => _settings.NotifyActionStoppedIdle, v => _settings.NotifyActionStoppedIdle = v));
 
-        // --- High-Signal Alerts ---
-        AddSectionHeader(body, "High-Signal Alerts");
-        AddToggle(body, "Skill Level Up", _settings.NotifySkillLevelUp, v => _settings.NotifySkillLevelUp = v);
-        AddToggle(body, "Announcements (Quest Completed, Mastery Rank Up, etc.)", _settings.NotifyAnnouncements, v => _settings.NotifyAnnouncements = v);
-        AddToggle(body, "New Item Found", _settings.NotifyNewItemFound, v => _settings.NotifyNewItemFound = v);
-        AddToggle(body, "Quest Step Completed", _settings.NotifyQuestStepCompleted, v => _settings.NotifyQuestStepCompleted = v);
-        AddToggle(body, "Mastery Guild Task Completed", _settings.NotifyMasteryTaskCompleted, v => _settings.NotifyMasteryTaskCompleted = v);
-        AddToggle(body, "Player Died in Combat", _settings.NotifyPlayerDied, v => _settings.NotifyPlayerDied = v);
-        AddToggle(body, "Character Went Idle (All Active Actions Stopped)", _settings.NotifyActionStoppedIdle, v => _settings.NotifyActionStoppedIdle = v);
+        // Section 4: Optional / High-Frequency Alerts
+        vbox.AddChild(new HSeparator());
+        vbox.AddChild(CreateSectionHeader("Optional / High-Frequency"));
+        vbox.AddChild(CreateToggleRow("Quest Goal Completed", () => _settings.NotifyQuestGoalCompleted, v => _settings.NotifyQuestGoalCompleted = v));
+        vbox.AddChild(CreateToggleRow("Mastery Guild Task Progressed", () => _settings.NotifyMasteryTaskProgressed, v => _settings.NotifyMasteryTaskProgressed = v));
+        vbox.AddChild(CreateToggleRow("Item Gained (frequent)", () => _settings.NotifyItemGained, v => _settings.NotifyItemGained = v));
+        vbox.AddChild(CreateToggleRow("Currency Gained (frequent)", () => _settings.NotifyCurrencyGained, v => _settings.NotifyCurrencyGained = v));
+        vbox.AddChild(CreateToggleRow("Music Track Changed", () => _settings.NotifyMusicTrackChanged, v => _settings.NotifyMusicTrackChanged = v));
 
-        body.AddChild(new HSeparator());
+        // Footer action buttons (native MI2 textured button styles)
+        var footerMargin = new MarginContainer();
+        footerMargin.AddThemeConstantOverride("margin_left", 14);
+        footerMargin.AddThemeConstantOverride("margin_right", 14);
+        footerMargin.AddThemeConstantOverride("margin_top", 8);
+        footerMargin.AddThemeConstantOverride("margin_bottom", 12);
+        outerVbox.AddChild(footerMargin);
 
-        // --- Optional / High-Frequency ---
-        AddSectionHeader(body, "Optional / High-Frequency Alerts");
-        AddToggle(body, "Quest Goal Completed", _settings.NotifyQuestGoalCompleted, v => _settings.NotifyQuestGoalCompleted = v);
-        AddToggle(body, "Mastery Guild Task Progressed", _settings.NotifyMasteryTaskProgressed, v => _settings.NotifyMasteryTaskProgressed = v);
-        AddToggle(body, "Item Gained (can be very frequent)", _settings.NotifyItemGained, v => _settings.NotifyItemGained = v);
-        AddToggle(body, "Currency Gained (can be very frequent)", _settings.NotifyCurrencyGained, v => _settings.NotifyCurrencyGained = v);
-        AddToggle(body, "Music Track Changed", _settings.NotifyMusicTrackChanged, v => _settings.NotifyMusicTrackChanged = v);
+        var footerRow = new HBoxContainer();
+        footerRow.AddThemeConstantOverride("separation", 10);
+        footerMargin.AddChild(footerRow);
 
-        // Footer
-        root.AddChild(new HSeparator());
-        var footer = new HBoxContainer();
-        footer.AddThemeConstantOverride("separation", 12);
-
-        var testBtn = CreateStyledButton("Send Test Notification", () =>
+        _testButton = new Button
+        {
+            Text = "Send Test Notification",
+            ThemeTypeVariation = "TexturedActionButtonGreen8x",
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(0, 34)
+        };
+        _testButton.Pressed += () =>
         {
             _onTestNotification();
-            SetStatus("Test notification sent!");
-        });
-        footer.AddChild(testBtn);
-
-        _statusLabel = new Label
-        {
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            HorizontalAlignment = HorizontalAlignment.Right
+            _testButton.Text = "Test Notification Sent!";
         };
-        _statusLabel.AddThemeColorOverride("font_color", new Color(0.65f, 0.85f, 0.65f));
-        footer.AddChild(_statusLabel);
-        root.AddChild(footer);
+        footerRow.AddChild(_testButton);
 
-        _ctx.Tree.Root.AddChild(_layer);
-        UpdateCloseLabel();
-    }
-
-    private static void AddSectionHeader(VBoxContainer parent, string text)
-    {
-        var label = new Label { Text = text };
-        label.AddThemeFontSizeOverride("font_size", 15);
-        label.AddThemeColorOverride("font_color", new Color(0.90f, 0.78f, 0.45f));
-        parent.AddChild(label);
-    }
-
-    private void AddToggle(VBoxContainer parent, string labelText, bool initialValue, Action<bool> setter)
-    {
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 10);
-
-        var label = new Label
+        var resetBtn = new Button
         {
-            Text = labelText,
+            Text = "Reset",
+            ThemeTypeVariation = "TexturedButtonCancel8x",
+            CustomMinimumSize = new Vector2(88, 34)
+        };
+        resetBtn.Pressed += () =>
+        {
+            _settings.ResetDefaults();
+            SaveSettings();
+            SyncControlsFromSettings();
+            if (_testButton != null && GodotObject.IsInstanceValid(_testButton))
+                _testButton.Text = "Send Test Notification";
+        };
+        footerRow.AddChild(resetBtn);
+
+        UpdateTitleLabel();
+    }
+
+    private PanelContainer BuildHeaderBanner()
+    {
+        var headerBar = new PanelContainer
+        {
+            MouseDefaultCursorShape = Control.CursorShape.Move
+        };
+        var headerStyle = new StyleBoxFlat
+        {
+            BgColor = new Color(0.24f, 0.19f, 0.14f, 0.98f),
+            BorderColor = new Color(0.38f, 0.30f, 0.20f, 0.95f),
+            BorderWidthBottom = 1,
+            CornerRadiusTopLeft = 4,
+            CornerRadiusTopRight = 4
+        };
+        headerStyle.SetContentMarginAll(10);
+        headerBar.AddThemeStyleboxOverride("panel", headerStyle);
+
+        headerBar.GuiInput += ev =>
+        {
+            if (_panel == null || !GodotObject.IsInstanceValid(_panel))
+                return;
+
+            if (ev is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left)
+            {
+                _isDragging = mb.Pressed;
+                _dragOffset = mb.GlobalPosition - _panel.Position;
+            }
+            else if (ev is InputEventMouseMotion mm && _isDragging)
+            {
+                _panel.Position = mm.GlobalPosition - _dragOffset;
+            }
+        };
+
+        var headerRow = new HBoxContainer();
+        headerBar.AddChild(headerRow);
+
+        _titleLabel = new Label
+        {
+            Text = "OS Notifications",
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             VerticalAlignment = VerticalAlignment.Center
         };
-        label.AddThemeColorOverride("font_color", new Color(0.90f, 0.91f, 0.94f));
-        row.AddChild(label);
+        _titleLabel.AddThemeColorOverride("font_color", new Color(0.95f, 0.90f, 0.78f));
+        headerRow.AddChild(_titleLabel);
 
-        var btn = new Button
+        var closeBtn = new Button
         {
-            ToggleMode = true,
-            ButtonPressed = initialValue,
-            CustomMinimumSize = new Vector2(64, 28),
-            Text = initialValue ? "ON" : "OFF"
+            Text = "X",
+            ThemeTypeVariation = "TexturedButtonCancel8x",
+            CustomMinimumSize = new Vector2(30, 26)
         };
-        ApplyToggleStyle(btn, initialValue);
-        btn.Toggled += pressed =>
+        closeBtn.Pressed += () =>
         {
-            btn.Text = pressed ? "ON" : "OFF";
-            ApplyToggleStyle(btn, pressed);
+            if (_panel != null && GodotObject.IsInstanceValid(_panel))
+                _panel.Visible = false;
+        };
+        headerRow.AddChild(closeBtn);
+
+        return headerBar;
+    }
+
+    private static Label CreateSectionHeader(string title)
+    {
+        var label = new Label { Text = title.ToUpperInvariant() };
+        label.AddThemeColorOverride("font_color", new Color(0.86f, 0.74f, 0.48f));
+        return label;
+    }
+
+    private CheckBox CreateToggleRow(string labelText, Func<bool> getter, Action<bool> setter)
+    {
+        var toggle = new CheckBox
+        {
+            Text = labelText,
+            ButtonPressed = getter(),
+            CustomMinimumSize = new Vector2(0, 24)
+        };
+        toggle.Toggled += pressed =>
+        {
             setter(pressed);
             SaveSettings();
         };
-
-        row.AddChild(btn);
-        parent.AddChild(row);
+        _syncControls.Add(() =>
+        {
+            if (GodotObject.IsInstanceValid(toggle))
+                toggle.SetPressedNoSignal(getter());
+        });
+        return toggle;
     }
 
-    private void AddNumberInput(
-        VBoxContainer parent,
+    private VBoxContainer CreateSliderRow(
         string labelText,
-        double initialValue,
+        string unit,
         double min,
         double max,
         double step,
+        Func<double> getter,
         Action<double> setter)
     {
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 10);
+        double initial = getter();
+        var row = new VBoxContainer();
+        row.AddThemeConstantOverride("separation", 1);
 
-        var label = new Label
+        var labelRow = new HBoxContainer();
+        var nameLabel = new Label
         {
             Text = labelText,
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            VerticalAlignment = VerticalAlignment.Center
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
         };
-        label.AddThemeColorOverride("font_color", new Color(0.90f, 0.91f, 0.94f));
-        row.AddChild(label);
+        var valueLabel = new Label
+        {
+            Text = $"{initial:0.#}{unit}",
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+        valueLabel.AddThemeColorOverride("font_color", new Color(0.90f, 0.84f, 0.68f));
+        labelRow.AddChild(nameLabel);
+        labelRow.AddChild(valueLabel);
 
-        var spin = new SpinBox
+        var slider = new HSlider
         {
             MinValue = min,
             MaxValue = max,
             Step = step,
-            Value = initialValue,
-            CustomMinimumSize = new Vector2(96, 28)
+            Value = initial,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(0, 18)
         };
-        spin.ValueChanged += value =>
+        slider.ValueChanged += val =>
         {
-            setter(value);
+            valueLabel.Text = $"{val:0.#}{unit}";
+            setter(val);
             SaveSettings();
         };
-
-        row.AddChild(spin);
-        parent.AddChild(row);
-    }
-
-    private static Button CreateStyledButton(string text, Action onClick)
-    {
-        var btn = new Button
+        _syncControls.Add(() =>
         {
-            Text = text,
-            CustomMinimumSize = new Vector2(0, 30)
-        };
-        var normal = new StyleBoxFlat
-        {
-            BgColor = new Color(0.18f, 0.20f, 0.26f),
-            BorderColor = new Color(0.55f, 0.58f, 0.68f)
-        };
-        normal.SetBorderWidthAll(1);
-        normal.SetCornerRadiusAll(4);
-        normal.SetContentMarginAll(6);
-        btn.AddThemeStyleboxOverride("normal", normal);
+            if (GodotObject.IsInstanceValid(slider) && GodotObject.IsInstanceValid(valueLabel))
+            {
+                double current = getter();
+                slider.SetValueNoSignal(current);
+                valueLabel.Text = $"{current:0.#}{unit}";
+            }
+        });
 
-        var hover = (StyleBoxFlat)normal.Duplicate();
-        hover.BgColor = new Color(0.25f, 0.28f, 0.36f);
-        btn.AddThemeStyleboxOverride("hover", hover);
-
-        btn.Pressed += onClick;
-        return btn;
-    }
-
-    private static void ApplyToggleStyle(Button btn, bool on)
-    {
-        var style = new StyleBoxFlat
-        {
-            BgColor = on ? new Color(0.18f, 0.45f, 0.26f) : new Color(0.22f, 0.22f, 0.26f),
-            BorderColor = on ? new Color(0.35f, 0.78f, 0.46f) : new Color(0.45f, 0.45f, 0.52f)
-        };
-        style.SetBorderWidthAll(1);
-        style.SetCornerRadiusAll(4);
-        btn.AddThemeStyleboxOverride("normal", style);
-        btn.AddThemeStyleboxOverride("pressed", style);
-        btn.AddThemeStyleboxOverride("hover", style);
+        row.AddChild(labelRow);
+        row.AddChild(slider);
+        return row;
     }
 }
