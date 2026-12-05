@@ -2,6 +2,8 @@
 
 A standalone **Melvor Mod Loader** mod that displays Melvor Idle 2 notifications and idle/combat alerts as crisp, Melvor-styled desktop toast overlays on **Windows 10 & Windows 11**.
 
+<img width="1166" height="731" alt="mi2_notif" src="https://github.com/user-attachments/assets/8e72564e-b61f-40ff-abe0-f48a1160ab6b" />
+
 ## Features
 
 - **Melvor-Styled Desktop Overlays** — Choose between **Dark** (default) and **Parchment** themes rendered directly with Melvor Idle 2's weathered notched card art, 2× supersampled typography, bilinear skill/item icons, smooth fade/stacking (up to 4 toasts), and hover-to-pause.
