@@ -308,11 +308,10 @@ public sealed class SettingsWindow
 
         var picker = new OptionButton
         {
-            CustomMinimumSize = new Vector2(182, 26)
+            CustomMinimumSize = new Vector2(156, 26)
         };
-        picker.AddItem("Melvor Overlay (Parchment)", (int)NotificationStyle.MelvorOverlay);
-        picker.AddItem("Melvor Overlay (Dark)", (int)NotificationStyle.MelvorOverlayDark);
-        picker.AddItem("Windows Native", (int)NotificationStyle.WindowsNative);
+        picker.AddItem("Parchment", (int)NotificationStyle.MelvorOverlay);
+        picker.AddItem("Dark", (int)NotificationStyle.MelvorOverlayDark);
         picker.Selected = (int)_settings.Style;
         picker.ItemSelected += idx =>
         {

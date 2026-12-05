@@ -13,7 +13,6 @@ public sealed class OSNotificationsMod : IMod
 
     private ModContext _ctx = null!;
     private NotificationSettings _settings = null!;
-    private Win32ToastBackend _nativeBackend = null!;
     private MelvorOverlayToastBackend _overlayBackend = null!;
     private NotificationBridge _bridge = null!;
     private SettingsWindow _settingsWindow = null!;
@@ -27,11 +26,10 @@ public sealed class OSNotificationsMod : IMod
         string settingsPath = Path.Combine(ctx.Directory, "settings.json");
         _settings = NotificationSettings.Load(settingsPath, ctx.Log);
 
-        _nativeBackend = new Win32ToastBackend(() => _gameWindowHandle, ctx.Log);
-        _overlayBackend = new MelvorOverlayToastBackend(_nativeBackend.BringGameToForeground, ctx.Log);
+        _overlayBackend = new MelvorOverlayToastBackend(() => _gameWindowHandle, ctx.Log);
         var iconExtractor = new IconExtractor();
         var skinExtractor = new MelvorUiSpriteExtractor(ctx.Log);
-        _bridge = new NotificationBridge(_settings, _nativeBackend, _overlayBackend, iconExtractor, skinExtractor, ctx.Log);
+        _bridge = new NotificationBridge(_settings, _overlayBackend, iconExtractor, skinExtractor, ctx.Log);
 
         ModWindow modWindow = ctx.AddWindow("OS Notifications", ToggleSettings);
         _settingsWindow = new SettingsWindow(ctx, modWindow, _settings, settingsPath);
@@ -72,6 +70,5 @@ public sealed class OSNotificationsMod : IMod
     {
         _bridge?.Dispose();
         _overlayBackend?.Dispose();
-        _nativeBackend?.Dispose();
     }
 }

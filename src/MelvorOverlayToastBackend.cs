@@ -68,6 +68,16 @@ public sealed class MelvorOverlayToastBackend : IDisposable
     private const uint WS_EX_NOACTIVATE = 0x08000000;
 
     private const int SW_SHOWNOACTIVATE = 4;
+    private const int SW_SHOW = 5;
+    private const int SW_RESTORE = 9;
+    private const uint ASFW_ANY = 0xFFFFFFFF;
+    private const uint FLASHW_ALL = 0x00000003;
+    private const uint FLASHW_TIMERNOFG = 0x0000000C;
+    private const uint SWP_NOMOVE = 0x0002;
+    private const uint SWP_NOSIZE = 0x0001;
+    private const uint SWP_SHOWWINDOW = 0x0040;
+    private static readonly nint HWND_TOPMOST = new(-1);
+    private static readonly nint HWND_NOTOPMOST = new(-2);
     private const uint ULW_ALPHA = 0x00000002;
     private const byte AC_SRC_OVER = 0x00;
     private const byte AC_SRC_ALPHA = 0x01;
@@ -89,7 +99,7 @@ public sealed class MelvorOverlayToastBackend : IDisposable
     private const uint SND_ASYNC = 0x00000001;
     private const uint SND_NODEFAULT = 0x00000002;
 
-    private readonly Action _bringGameToForeground;
+    private readonly Func<nint> _getGameWindowHandle;
     private readonly Action<string> _log;
     private readonly ConcurrentQueue<OverlayRequest> _queue = new();
     private readonly List<ActiveToast> _toasts = new();
@@ -107,9 +117,9 @@ public sealed class MelvorOverlayToastBackend : IDisposable
 
     public bool IsSupported => OperatingSystem.IsWindows();
 
-    public MelvorOverlayToastBackend(Action bringGameToForeground, Action<string> log)
+    public MelvorOverlayToastBackend(Func<nint> getGameWindowHandle, Action<string> log)
     {
-        _bringGameToForeground = bringGameToForeground;
+        _getGameWindowHandle = getGameWindowHandle;
         _log = log;
 
         if (!IsSupported)
@@ -122,6 +132,80 @@ public sealed class MelvorOverlayToastBackend : IDisposable
         };
         _thread.Start();
         _readyEvent.Wait(TimeSpan.FromSeconds(3));
+    }
+
+    /// <summary>
+    /// Flashes the Melvor Idle 2 taskbar button orange until the window is focused.
+    /// </summary>
+    public void FlashTaskbarUntilFocused()
+    {
+        if (_disposed || !IsSupported)
+            return;
+
+        nint gameHwnd = _getGameWindowHandle();
+        if (gameHwnd == nint.Zero)
+            return;
+
+        var info = new FLASHWINFO
+        {
+            cbSize = (uint)Marshal.SizeOf<FLASHWINFO>(),
+            hwnd = gameHwnd,
+            dwFlags = FLASHW_ALL | FLASHW_TIMERNOFG,
+            uCount = 0,
+            dwTimeout = 0
+        };
+        FlashWindowEx(ref info);
+    }
+
+    public void BringGameToForeground()
+    {
+        try
+        {
+            nint gameHwnd = _getGameWindowHandle();
+            if (gameHwnd == nint.Zero)
+                return;
+
+            AllowSetForegroundWindow(ASFW_ANY);
+
+            nint fgHwnd = GetForegroundWindow();
+            uint fgThread = fgHwnd != nint.Zero ? GetWindowThreadProcessId(fgHwnd, out _) : 0;
+            uint gameThread = GetWindowThreadProcessId(gameHwnd, out _);
+            uint currentThread = GetCurrentThreadId();
+
+            bool attachedFg = false;
+            bool attachedGame = false;
+            try
+            {
+                if (fgThread != 0 && fgThread != currentThread)
+                    attachedFg = AttachThreadInput(currentThread, fgThread, true);
+                if (gameThread != 0 && gameThread != currentThread)
+                    attachedGame = AttachThreadInput(currentThread, gameThread, true);
+
+                if (IsIconic(gameHwnd))
+                    ShowWindow(gameHwnd, SW_RESTORE);
+                else
+                    ShowWindow(gameHwnd, SW_SHOW);
+
+                BringWindowToTop(gameHwnd);
+                if (!SetForegroundWindow(gameHwnd))
+                {
+                    SetWindowPos(gameHwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+                    SetWindowPos(gameHwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+                    SetForegroundWindow(gameHwnd);
+                }
+            }
+            finally
+            {
+                if (attachedGame)
+                    AttachThreadInput(currentThread, gameThread, false);
+                if (attachedFg)
+                    AttachThreadInput(currentThread, fgThread, false);
+            }
+        }
+        catch
+        {
+            // Ignore focus-stealing restrictions gracefully
+        }
     }
 
     public void ShowToast(
@@ -320,7 +404,7 @@ public sealed class MelvorOverlayToastBackend : IDisposable
                 }
 
                 if (!hitClose)
-                    _bringGameToForeground();
+                    BringGameToForeground();
 
                 return nint.Zero;
             }
@@ -1163,6 +1247,16 @@ public sealed class MelvorOverlayToastBackend : IDisposable
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    private struct FLASHWINFO
+    {
+        public uint cbSize;
+        public nint hwnd;
+        public uint dwFlags;
+        public uint uCount;
+        public uint dwTimeout;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     private struct BITMAPINFOHEADER
     {
         public uint biSize;
@@ -1188,6 +1282,9 @@ public sealed class MelvorOverlayToastBackend : IDisposable
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     private static extern nint GetModuleHandleW(string? lpModuleName);
 
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern ushort RegisterClassExW(ref WNDCLASSEXW lpwcx);
 
@@ -1207,6 +1304,41 @@ public sealed class MelvorOverlayToastBackend : IDisposable
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool ShowWindow(nint hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    private static extern nint GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(nint hWnd, out uint lpdwProcessId);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, [MarshalAs(UnmanagedType.Bool)] bool fAttach);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool AllowSetForegroundWindow(uint dwProcessId);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsIconic(nint hWnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool BringWindowToTop(nint hWnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetForegroundWindow(nint hWnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(
+        nint hWnd, nint hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool FlashWindowEx(ref FLASHWINFO pwfi);
 
     [DllImport("user32.dll")]
     private static extern int GetMessageW(out MSG lpMsg, nint hWnd, uint wMsgFilterMin, uint wMsgFilterMax);

@@ -36,7 +36,6 @@ public sealed partial class NotificationBridge : IDisposable
     private const double IdleConfirmDelaySeconds = 1.5;
 
     private readonly NotificationSettings _settings;
-    private readonly Win32ToastBackend _nativeBackend;
     private readonly MelvorOverlayToastBackend _overlayBackend;
     private readonly IconExtractor _iconExtractor;
     private readonly MelvorUiSpriteExtractor _skinExtractor;
@@ -78,14 +77,12 @@ public sealed partial class NotificationBridge : IDisposable
 
     public NotificationBridge(
         NotificationSettings settings,
-        Win32ToastBackend nativeBackend,
         MelvorOverlayToastBackend overlayBackend,
         IconExtractor iconExtractor,
         MelvorUiSpriteExtractor skinExtractor,
         Action<string> log)
     {
         _settings = settings;
-        _nativeBackend = nativeBackend;
         _overlayBackend = overlayBackend;
         _iconExtractor = iconExtractor;
         _skinExtractor = skinExtractor;
@@ -106,7 +103,6 @@ public sealed partial class NotificationBridge : IDisposable
         if (_hasStickyIdleNotification && DisplayServer.WindowIsFocused())
         {
             _hasStickyIdleNotification = false;
-            _nativeBackend.ClearStickyToast();
             _overlayBackend.ClearStickyToasts();
         }
 
@@ -454,7 +450,6 @@ public sealed partial class NotificationBridge : IDisposable
         if (_hasStickyIdleNotification)
         {
             _hasStickyIdleNotification = false;
-            _nativeBackend.ClearStickyToast();
             _overlayBackend.ClearStickyToasts();
         }
     }
@@ -727,32 +722,19 @@ public sealed partial class NotificationBridge : IDisposable
             if (isIdleSticky)
                 _hasStickyIdleNotification = true;
 
-            if (_settings.Style is NotificationStyle.MelvorOverlay or NotificationStyle.MelvorOverlayDark)
-            {
-                MelvorToastSkin? skin = _skinExtractor.TryExtract();
-                _overlayBackend.ShowToast(
-                    title,
-                    item.Body,
-                    _settings.PlaySound,
-                    iconData,
-                    skin,
-                    durationSeconds: _settings.NotificationDurationSeconds,
-                    sticky: isIdleSticky,
-                    darkTheme: _settings.Style == NotificationStyle.MelvorOverlayDark);
-            }
-            else
-            {
-                _nativeBackend.ShowToast(
-                    title,
-                    item.Body,
-                    _settings.PlaySound,
-                    iconData,
-                    durationSeconds: _settings.NotificationDurationSeconds,
-                    sticky: isIdleSticky);
-            }
+            MelvorToastSkin? skin = _skinExtractor.TryExtract();
+            _overlayBackend.ShowToast(
+                title,
+                item.Body,
+                _settings.PlaySound,
+                iconData,
+                skin,
+                durationSeconds: _settings.NotificationDurationSeconds,
+                sticky: isIdleSticky,
+                darkTheme: _settings.Style == NotificationStyle.MelvorOverlayDark);
 
             if ((isIdleSticky || _settings.FlashTaskbar) && !isFocused)
-                _nativeBackend.FlashTaskbarUntilFocused();
+                _overlayBackend.FlashTaskbarUntilFocused();
 
             _lastGlobalSentUtc = now;
             _lastCategorySentUtc[item.Category] = now;

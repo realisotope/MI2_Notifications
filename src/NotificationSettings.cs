@@ -6,8 +6,7 @@ namespace OSNotifications;
 public enum NotificationStyle
 {
     MelvorOverlay,
-    MelvorOverlayDark,
-    WindowsNative
+    MelvorOverlayDark
 }
 
 public enum NotificationCategory

@@ -1,18 +1,15 @@
 # OS Notifications for Melvor Idle 2
 
-A standalone **Melvor Mod Loader** mod that forwards Melvor Idle 2 notifications and idle/combat alerts to native **Windows 10 & Windows 11** OS toast notifications.
+A standalone **Melvor Mod Loader** mod that displays Melvor Idle 2 notifications and idle/combat alerts as crisp, Melvor-styled desktop toast overlays on **Windows 10 & Windows 11**.
 
 ## Features
 
-- **Three Notification Styles** — Choose between:
-  - **Melvor Overlay (Parchment)** — Custom desktop toast rendered with Melvor Idle 2's notched card art in warm parchment, 2× supersampled typography, bilinear skill/item icons, smooth stacking, hover-to-pause, exact duration (1–30s), and truly persistent Idle alerts.
-  - **Melvor Overlay (Dark)** — Matching dark weathered charcoal variant with crisp light parchment typography.
-  - **Windows Native** — Standard Windows 10 & 11 Action Center toasts via Win32 `Shell_NotifyIconW`.
-- **Zero External Dependencies** — Single `.dll`, zero registry edits, zero Start Menu shortcuts.
-- **In-Game Icons** — Displays Melvor's actual skill, item, currency, mastery, and combat icons inside Windows toasts.
-- **Click-to-Focus & Taskbar Flash** — Clicking a Windows notification (or double-clicking the tray icon) restores and brings Melvor Idle 2 directly to the foreground.
-- **Persistent Idle Alert** — When your character goes idle while unfocused, the taskbar icon flashes orange and the Idle notification stays visible until you click it or focus Melvor Idle 2.
-- **Notification Duration & Rate Limiting** — Configurable global display duration (ignored for the persistent Idle alert) plus global and per-category cooldowns.
+- **Melvor-Styled Desktop Overlays** — Choose between **Parchment** and **Dark** themes rendered directly with Melvor Idle 2's weathered notched card art, 2× supersampled typography, bilinear skill/item icons, smooth fade/stacking (up to 4 toasts), and hover-to-pause.
+- **Zero External Dependencies** — Single `.dll`, zero registry edits, zero Start Menu shortcuts, and no system tray clutter.
+- **In-Game Icons** — Displays Melvor's actual skill, item, currency, mastery, and combat icons directly on the toast.
+- **Click-to-Focus & Taskbar Flash** — Clicking a notification restores and brings Melvor Idle 2 directly to the foreground (or click `×` to dismiss).
+- **Persistent Idle Alert** — When your character goes idle while unfocused, the taskbar icon flashes orange and the Idle notification stays calmly on screen until you click it, dismiss it, focus Melvor Idle 2, or start a new action.
+- **Exact Duration & Rate Limiting** — Configurable display duration (`1–30s`, ignored for the persistent Idle alert) plus global and per-category cooldowns.
 - **Per-Category Toggles** — Independently enable or disable:
   - *Bank & Combat Supplies (Default ON):* Bank Full (100%), Low Bank Space (99%+), Low Food (configurable threshold), Out of Food, Out of Runes or Ammo.
   - *High-Signal Alerts (Default ON):* Skill Level Up, Announcements (Quest Completed, Mastery Rank Up, etc.), New Item Found, Quest Step Completed, Mastery Guild Task Completed, Player Died in Combat, Character Went Idle.
