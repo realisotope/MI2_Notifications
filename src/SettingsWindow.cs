@@ -14,14 +14,13 @@ public sealed class SettingsWindow
     private readonly ModWindow _modWindow;
     private readonly NotificationSettings _settings;
     private readonly string _settingsPath;
-    private readonly Action _onTestNotification;
 
     private readonly List<Action> _syncControls = new();
 
     private CanvasLayer? _layer;
     private PanelContainer? _panel;
     private Label? _titleLabel;
-    private Button? _testButton;
+    private Button? _saveButton;
     private bool _isDragging;
     private Vector2 _dragOffset;
 
@@ -29,14 +28,12 @@ public sealed class SettingsWindow
         ModContext ctx,
         ModWindow modWindow,
         NotificationSettings settings,
-        string settingsPath,
-        Action onTestNotification)
+        string settingsPath)
     {
         _ctx = ctx;
         _modWindow = modWindow;
         _settings = settings;
         _settingsPath = settingsPath;
-        _onTestNotification = onTestNotification;
 
         _modWindow.Changed += UpdateTitleLabel;
     }
@@ -50,8 +47,7 @@ public sealed class SettingsWindow
             {
                 SyncControlsFromSettings();
                 UpdateTitleLabel();
-                if (_testButton != null && GodotObject.IsInstanceValid(_testButton))
-                    _testButton.Text = "Send Test Notification";
+                MarkDirty();
             }
             return;
         }
@@ -77,9 +73,10 @@ public sealed class SettingsWindow
             : $"OS Notifications ({_modWindow.KeyLabel})";
     }
 
-    private void SaveSettings()
+    private void MarkDirty()
     {
-        _settings.Save(_settingsPath, _ctx.Log);
+        if (_saveButton != null && GodotObject.IsInstanceValid(_saveButton))
+            _saveButton.Text = "Save Settings";
     }
 
     private void BuildPanel()
@@ -199,19 +196,18 @@ public sealed class SettingsWindow
         footerRow.AddThemeConstantOverride("separation", 10);
         footerMargin.AddChild(footerRow);
 
-        _testButton = new Button
+        _saveButton = new Button
         {
-            Text = "Send Test Notification",
+            Text = "Save Settings",
             ThemeTypeVariation = "TexturedActionButtonGreen8x",
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             CustomMinimumSize = new Vector2(0, 34)
         };
-        _testButton.Pressed += () =>
+        _saveButton.Pressed += () =>
         {
-            _onTestNotification();
-            _testButton.Text = "Test Notification Sent!";
+            _saveButton.Text = _settings.Save(_settingsPath, _ctx.Log) ? "Saved!" : "Save Failed";
         };
-        footerRow.AddChild(_testButton);
+        footerRow.AddChild(_saveButton);
 
         var resetBtn = new Button
         {
@@ -222,10 +218,8 @@ public sealed class SettingsWindow
         resetBtn.Pressed += () =>
         {
             _settings.ResetDefaults();
-            SaveSettings();
             SyncControlsFromSettings();
-            if (_testButton != null && GodotObject.IsInstanceValid(_testButton))
-                _testButton.Text = "Send Test Notification";
+            MarkDirty();
         };
         footerRow.AddChild(resetBtn);
 
@@ -311,7 +305,7 @@ public sealed class SettingsWindow
         toggle.Toggled += pressed =>
         {
             setter(pressed);
-            SaveSettings();
+            MarkDirty();
         };
         _syncControls.Add(() =>
         {
@@ -362,7 +356,7 @@ public sealed class SettingsWindow
         {
             valueLabel.Text = $"{val:0.#}{unit}";
             setter(val);
-            SaveSettings();
+            MarkDirty();
         };
         _syncControls.Add(() =>
         {

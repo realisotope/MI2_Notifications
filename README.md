@@ -28,7 +28,7 @@ A standalone **Melvor Mod Loader** mod that forwards Melvor Idle 2 notifications
    <Melvor Idle 2>/mods/OSNotifications/OSNotifications.dll
    ```
 2. Launch Melvor Idle 2.
-3. Open the **Mods** menu (`F1`) → **OS Notifications** to configure settings or send a test notification.
+3. Open the **Mods** menu (`F1`) → **OS Notifications** to configure and save your settings.
 
 Settings are saved to `mods/OSNotifications/settings.json`. To uninstall, delete the `mods/OSNotifications/` folder.
 

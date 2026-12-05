@@ -33,7 +33,9 @@ public sealed class Win32ToastBackend : IDisposable
 
     private static readonly nint TIMER_DISMISS = new(1);
     private static readonly nint TIMER_STICKY_REASSERT = new(2);
-    private const uint StickyReassertIntervalMs = 6500;
+    private static readonly nint TIMER_TIMED_REASSERT = new(3);
+    private const uint StickyReassertIntervalMs = 4500;
+    private const uint TimedReassertIntervalMs = 4500;
 
     private const uint NIM_ADD = 0x00000000;
     private const uint NIM_MODIFY = 0x00000001;
@@ -84,6 +86,8 @@ public sealed class Win32ToastBackend : IDisposable
     private string? _windowClassName;
 
     private ToastRequest? _activeStickyToast;
+    private ToastRequest? _activeTimedToast;
+    private DateTime _timedToastExpiresUtc;
 
     public bool IsSupported => OperatingSystem.IsWindows();
 
@@ -254,9 +258,16 @@ public sealed class Win32ToastBackend : IDisposable
             case WM_TIMER:
                 if (wParam == TIMER_DISMISS)
                 {
-                    KillTimer(hwnd, TIMER_DISMISS);
+                    ClearTimedCore();
                     if (_activeStickyToast == null)
                         DismissBalloonVisual();
+                }
+                else if (wParam == TIMER_TIMED_REASSERT)
+                {
+                    if (_activeTimedToast != null && _activeStickyToast == null && DateTime.UtcNow < _timedToastExpiresUtc)
+                        DisplayToastNow(_activeTimedToast, playSoundOverride: false);
+                    else
+                        KillTimer(hwnd, TIMER_TIMED_REASSERT);
                 }
                 else if (wParam == TIMER_STICKY_REASSERT)
                 {
@@ -272,6 +283,7 @@ public sealed class Win32ToastBackend : IDisposable
                 uint trayEvent = (uint)(lParam.ToInt64() & 0xFFFF);
                 if (trayEvent == NIN_BALLOONUSERCLICK || trayEvent == WM_LBUTTONDBLCLK)
                 {
+                    ClearTimedCore();
                     ClearStickyCore();
                     BringGameToForeground();
                 }
@@ -280,6 +292,7 @@ public sealed class Win32ToastBackend : IDisposable
 
             case WM_APP_SHUTDOWN:
                 KillTimer(hwnd, TIMER_DISMISS);
+                KillTimer(hwnd, TIMER_TIMED_REASSERT);
                 KillTimer(hwnd, TIMER_STICKY_REASSERT);
                 DestroyWindow(hwnd);
                 return nint.Zero;
@@ -319,8 +332,8 @@ public sealed class Win32ToastBackend : IDisposable
         {
             if (req.Sticky)
             {
+                ClearTimedCore();
                 _activeStickyToast = req;
-                KillTimer(_hwnd, TIMER_DISMISS);
                 DisplayToastNow(req, playSoundOverride: req.PlaySound);
                 SetTimer(_hwnd, TIMER_STICKY_REASSERT, StickyReassertIntervalMs, nint.Zero);
             }
@@ -328,13 +341,33 @@ public sealed class Win32ToastBackend : IDisposable
             {
                 DisplayToastNow(req, playSoundOverride: req.PlaySound);
 
-                // Only apply global auto-dismiss timer when no sticky idle toast is active
+                // Only apply global auto-dismiss / keep-alive timers when no sticky idle toast is active
                 if (_activeStickyToast == null && req.DurationSeconds > 0)
                 {
-                    uint ms = (uint)Math.Clamp(req.DurationSeconds * 1000.0, 500.0, 60000.0);
-                    SetTimer(_hwnd, TIMER_DISMISS, ms, nint.Zero);
+                    double clampedSec = Math.Clamp(req.DurationSeconds, 0.5, 60.0);
+                    _activeTimedToast = req;
+                    _timedToastExpiresUtc = DateTime.UtcNow.AddSeconds(clampedSec);
+
+                    uint dismissMs = (uint)(clampedSec * 1000.0);
+                    SetTimer(_hwnd, TIMER_DISMISS, dismissMs, nint.Zero);
+
+                    // Windows 10/11 auto-hides Shell_NotifyIcon banners after ~5s; silently keep alive for longer durations
+                    if (clampedSec > 4.5)
+                        SetTimer(_hwnd, TIMER_TIMED_REASSERT, TimedReassertIntervalMs, nint.Zero);
+                    else
+                        KillTimer(_hwnd, TIMER_TIMED_REASSERT);
                 }
             }
+        }
+    }
+
+    private void ClearTimedCore()
+    {
+        _activeTimedToast = null;
+        if (_hwnd != nint.Zero)
+        {
+            KillTimer(_hwnd, TIMER_DISMISS);
+            KillTimer(_hwnd, TIMER_TIMED_REASSERT);
         }
     }
 

@@ -31,7 +31,7 @@ public sealed class OSNotificationsMod : IMod
         _bridge = new NotificationBridge(_settings, _backend, iconExtractor, ctx.Log);
 
         ModWindow modWindow = ctx.AddWindow("OS Notifications", ToggleSettings);
-        _settingsWindow = new SettingsWindow(ctx, modWindow, _settings, settingsPath, _bridge.SendTestNotification);
+        _settingsWindow = new SettingsWindow(ctx, modWindow, _settings, settingsPath);
 
         ctx.Frame += OnFrame;
         AppDomain.CurrentDomain.ProcessExit += OnProcessExit;

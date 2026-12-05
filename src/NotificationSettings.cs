@@ -120,7 +120,7 @@ public sealed class NotificationSettings
         return new NotificationSettings();
     }
 
-    public void Save(string filePath, Action<string> log)
+    public bool Save(string filePath, Action<string> log)
     {
         try
         {
@@ -131,10 +131,12 @@ public sealed class NotificationSettings
 
             string json = JsonSerializer.Serialize(this, JsonOptions);
             File.WriteAllText(filePath, json);
+            return true;
         }
         catch (Exception ex)
         {
             log($"Failed to save settings to '{filePath}': {ex.Message}");
+            return false;
         }
     }
 

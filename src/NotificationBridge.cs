@@ -107,25 +107,6 @@ public sealed partial class NotificationBridge : IDisposable
         DrainPendingOnMainThread();
     }
 
-    public void SendTestNotification()
-    {
-        Texture2D? testIcon = null;
-        Game? game = GameAccess.CurrentGame;
-        if (game is { IsSaveLoaded: true })
-        {
-            testIcon = game.LeveledEntities.FirstOrDefault()?.Icon
-                ?? (_boundCombat?.Icon);
-        }
-
-        _pending.Enqueue(new PendingNotification(
-            NotificationCategory.Announcements,
-            "OS Notifications Active",
-            "Windows 10/11 notifications are working! Click this toast to focus Melvor Idle 2.",
-            testIcon,
-            IgnoreFocusCheck: true,
-            IgnoreRateLimit: true));
-    }
-
     public void Dispose()
     {
         UnbindAll();
