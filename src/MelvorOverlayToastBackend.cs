@@ -71,6 +71,7 @@ public sealed class MelvorOverlayToastBackend : IDisposable
     private const int SW_SHOW = 5;
     private const int SW_RESTORE = 9;
     private const uint ASFW_ANY = 0xFFFFFFFF;
+    private const uint FLASHW_STOP = 0x00000000;
     private const uint FLASHW_ALL = 0x00000003;
     private const uint FLASHW_TIMERNOFG = 0x0000000C;
     private const uint SWP_NOMOVE = 0x0002;
@@ -151,6 +152,29 @@ public sealed class MelvorOverlayToastBackend : IDisposable
             cbSize = (uint)Marshal.SizeOf<FLASHWINFO>(),
             hwnd = gameHwnd,
             dwFlags = FLASHW_ALL | FLASHW_TIMERNOFG,
+            uCount = 0,
+            dwTimeout = 0
+        };
+        FlashWindowEx(ref info);
+    }
+
+    /// <summary>
+    /// Stops any active orange taskbar flash on the Melvor Idle 2 window.
+    /// </summary>
+    public void StopFlashingTaskbar()
+    {
+        if (_disposed || !IsSupported)
+            return;
+
+        nint gameHwnd = _getGameWindowHandle();
+        if (gameHwnd == nint.Zero)
+            return;
+
+        var info = new FLASHWINFO
+        {
+            cbSize = (uint)Marshal.SizeOf<FLASHWINFO>(),
+            hwnd = gameHwnd,
+            dwFlags = FLASHW_STOP,
             uCount = 0,
             dwTimeout = 0
         };
@@ -403,8 +427,15 @@ public sealed class MelvorOverlayToastBackend : IDisposable
                     EnsureAnimTimer();
                 }
 
-                if (!hitClose)
+                if (hitClose)
+                {
+                    if (!_toasts.Any(t => !t.IsFadingOut))
+                        StopFlashingTaskbar();
+                }
+                else
+                {
                     BringGameToForeground();
+                }
 
                 return nint.Zero;
             }
@@ -645,19 +676,15 @@ public sealed class MelvorOverlayToastBackend : IDisposable
                 FillRoundedRect(canvas, cardX, cardY, cardW, cardH, 6, 226, 211, 177, 250);
         }
 
-        // Subtle warm amber accent strip on the left edge for sticky Idle notifications
-        if (req.Sticky)
-            FillRect(canvas, innerX + 3, innerY + 8, 4, innerH - 16, 224, 146, 42, 235);
-
-        // 4. Melvor skill/item icon (clean borderless icon on both Parchment and Dark)
-        int badgeX = innerX + (req.Sticky ? 13 : 11);
+        // 3. Melvor skill/item icon (clean borderless icon on both Parchment and Dark)
+        int badgeX = innerX + 11;
         const int badgeSize = 54;
         int badgeY = innerY + (innerH - badgeSize) / 2;
 
         if (req.Icon != null)
             BlitBgraBilinear(canvas, ToastWidth, ToastHeight, req.Icon, badgeX + 2, badgeY + 2, 50, 50);
 
-        // 5. Red ribbon Close button (top-right, centered crisp glyph)
+        // 4. Red ribbon Close button (top-right, centered crisp glyph)
         if (skin?.CloseButton != null)
         {
             BlitNineSlice(canvas, ToastWidth, ToastHeight, skin.CloseButton, CloseBtnX, CloseBtnY, CloseBtnSize, CloseBtnSize);
@@ -671,7 +698,7 @@ public sealed class MelvorOverlayToastBackend : IDisposable
             canvas, "×", CloseBtnX, CloseBtnY - 1, CloseBtnSize, CloseBtnSize,
             fontSizePx: 16, bold: true, r: 248, g: 240, b: 224);
 
-        // 6. Crisp 2x supersampled typography, vertically centered inside the card
+        // 5. Crisp 2x supersampled typography, vertically centered inside the card
         int textX = badgeX + badgeSize + 12;
         int titleW = Math.Max(60, CloseBtnX - 8 - textX);
         int bodyW = Math.Max(60, innerX + innerW - 12 - textX);
@@ -684,20 +711,14 @@ public sealed class MelvorOverlayToastBackend : IDisposable
         byte bodyG = req.DarkTheme ? (byte)0xC3 : (byte)0x2A;
         byte bodyB = req.DarkTheme ? (byte)0xB0 : (byte)0x1A;
 
-        byte hintR = req.DarkTheme ? (byte)0xEA : (byte)0x7A;
-        byte hintG = req.DarkTheme ? (byte)0xB6 : (byte)0x4E;
-        byte hintB = req.DarkTheme ? (byte)0x56 : (byte)0x1E;
-
         const int titleHeight = 22;
         const int titleBodyGap = 2;
-        const int hintHeight = 14;
-        const int hintGap = 3;
 
-        int maxBodyH = req.Sticky ? 32 : 40;
+        const int maxBodyH = 40;
         int measuredBodyH = MeasureTextHeight(req.Body, bodyW, fontSizePx: 14, bold: false);
         int bodyH = Math.Clamp(measuredBodyH, 18, maxBodyH);
 
-        int totalTextH = titleHeight + titleBodyGap + bodyH + (req.Sticky ? hintGap + hintHeight : 0);
+        int totalTextH = titleHeight + titleBodyGap + bodyH;
         int textStartY = innerY + Math.Max(6, (innerH - totalTextH) / 2);
 
         DrawSupersampledText(
@@ -723,21 +744,6 @@ public sealed class MelvorOverlayToastBackend : IDisposable
             bold: false,
             r: bodyR, g: bodyG, b: bodyB,
             singleLine: false);
-
-        if (req.Sticky)
-        {
-            DrawSupersampledText(
-                canvas,
-                "Click to focus Melvor Idle 2",
-                textX,
-                textStartY + titleHeight + titleBodyGap + bodyH + hintGap,
-                bodyW,
-                hintHeight,
-                fontSizePx: 11,
-                bold: false,
-                r: hintR, g: hintG, b: hintB,
-                singleLine: true);
-        }
 
         // Convert straight RGBA -> premultiplied BGRA for UpdateLayeredWindow
         byte[] premulBgra = new byte[canvas.Length];
