@@ -3,6 +3,13 @@ using System.Text.Json.Serialization;
 
 namespace OSNotifications;
 
+public enum NotificationStyle
+{
+    MelvorOverlay,
+    MelvorOverlayDark,
+    WindowsNative
+}
+
 public enum NotificationCategory
 {
     SkillLevelUp,
@@ -33,6 +40,7 @@ public sealed class NotificationSettings
 
     // General
     public bool Enabled { get; set; } = true;
+    public NotificationStyle Style { get; set; } = NotificationStyle.MelvorOverlay;
     public bool OnlyWhenUnfocused { get; set; } = true;
     public bool PlaySound { get; set; } = true;
     public bool FlashTaskbar { get; set; } = true;
@@ -152,6 +160,7 @@ public sealed class NotificationSettings
     {
         var defaults = new NotificationSettings();
         Enabled = defaults.Enabled;
+        Style = defaults.Style;
         OnlyWhenUnfocused = defaults.OnlyWhenUnfocused;
         PlaySound = defaults.PlaySound;
         FlashTaskbar = defaults.FlashTaskbar;

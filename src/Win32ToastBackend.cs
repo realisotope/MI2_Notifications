@@ -450,7 +450,7 @@ public sealed class Win32ToastBackend : IDisposable
         return _defaultAppIcon;
     }
 
-    private void BringGameToForeground()
+    public void BringGameToForeground()
     {
         try
         {

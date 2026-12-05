@@ -36,8 +36,10 @@ public sealed partial class NotificationBridge : IDisposable
     private const double IdleConfirmDelaySeconds = 1.5;
 
     private readonly NotificationSettings _settings;
-    private readonly Win32ToastBackend _backend;
+    private readonly Win32ToastBackend _nativeBackend;
+    private readonly MelvorOverlayToastBackend _overlayBackend;
     private readonly IconExtractor _iconExtractor;
+    private readonly MelvorUiSpriteExtractor _skinExtractor;
     private readonly Action<string> _log;
 
     private readonly ConcurrentQueue<PendingNotification> _pending = new();
@@ -76,13 +78,17 @@ public sealed partial class NotificationBridge : IDisposable
 
     public NotificationBridge(
         NotificationSettings settings,
-        Win32ToastBackend backend,
+        Win32ToastBackend nativeBackend,
+        MelvorOverlayToastBackend overlayBackend,
         IconExtractor iconExtractor,
+        MelvorUiSpriteExtractor skinExtractor,
         Action<string> log)
     {
         _settings = settings;
-        _backend = backend;
+        _nativeBackend = nativeBackend;
+        _overlayBackend = overlayBackend;
         _iconExtractor = iconExtractor;
+        _skinExtractor = skinExtractor;
         _log = log;
     }
 
@@ -100,7 +106,8 @@ public sealed partial class NotificationBridge : IDisposable
         if (_hasStickyIdleNotification && DisplayServer.WindowIsFocused())
         {
             _hasStickyIdleNotification = false;
-            _backend.ClearStickyToast();
+            _nativeBackend.ClearStickyToast();
+            _overlayBackend.ClearStickyToasts();
         }
 
         CheckPendingIdle();
@@ -447,7 +454,8 @@ public sealed partial class NotificationBridge : IDisposable
         if (_hasStickyIdleNotification)
         {
             _hasStickyIdleNotification = false;
-            _backend.ClearStickyToast();
+            _nativeBackend.ClearStickyToast();
+            _overlayBackend.ClearStickyToasts();
         }
     }
 
@@ -719,16 +727,32 @@ public sealed partial class NotificationBridge : IDisposable
             if (isIdleSticky)
                 _hasStickyIdleNotification = true;
 
-            _backend.ShowToast(
-                title,
-                item.Body,
-                _settings.PlaySound,
-                iconData,
-                durationSeconds: _settings.NotificationDurationSeconds,
-                sticky: isIdleSticky);
+            if (_settings.Style is NotificationStyle.MelvorOverlay or NotificationStyle.MelvorOverlayDark)
+            {
+                MelvorToastSkin? skin = _skinExtractor.TryExtract();
+                _overlayBackend.ShowToast(
+                    title,
+                    item.Body,
+                    _settings.PlaySound,
+                    iconData,
+                    skin,
+                    durationSeconds: _settings.NotificationDurationSeconds,
+                    sticky: isIdleSticky,
+                    darkTheme: _settings.Style == NotificationStyle.MelvorOverlayDark);
+            }
+            else
+            {
+                _nativeBackend.ShowToast(
+                    title,
+                    item.Body,
+                    _settings.PlaySound,
+                    iconData,
+                    durationSeconds: _settings.NotificationDurationSeconds,
+                    sticky: isIdleSticky);
+            }
 
             if ((isIdleSticky || _settings.FlashTaskbar) && !isFocused)
-                _backend.FlashTaskbarUntilFocused();
+                _nativeBackend.FlashTaskbarUntilFocused();
 
             _lastGlobalSentUtc = now;
             _lastCategorySentUtc[item.Category] = now;

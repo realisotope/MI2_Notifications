@@ -141,6 +141,7 @@ public sealed class SettingsWindow
         // Section 1: General
         vbox.AddChild(CreateSectionHeader("General"));
         vbox.AddChild(CreateToggleRow("Enable OS Notifications", () => _settings.Enabled, v => _settings.Enabled = v));
+        vbox.AddChild(CreateStyleRow());
         vbox.AddChild(CreateToggleRow("Only notify when unfocused", () => _settings.OnlyWhenUnfocused, v => _settings.OnlyWhenUnfocused = v));
         vbox.AddChild(CreateToggleRow("Play Windows notification sound", () => _settings.PlaySound, v => _settings.PlaySound = v));
         vbox.AddChild(CreateToggleRow("Flash taskbar icon when unfocused", () => _settings.FlashTaskbar, v => _settings.FlashTaskbar = v));
@@ -292,6 +293,40 @@ public sealed class SettingsWindow
         var label = new Label { Text = title.ToUpperInvariant() };
         label.AddThemeColorOverride("font_color", new Color(0.86f, 0.74f, 0.48f));
         return label;
+    }
+
+    private HBoxContainer CreateStyleRow()
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 8);
+        row.AddChild(new Label
+        {
+            Text = "Notification Style",
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            VerticalAlignment = VerticalAlignment.Center
+        });
+
+        var picker = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(182, 26)
+        };
+        picker.AddItem("Melvor Overlay (Parchment)", (int)NotificationStyle.MelvorOverlay);
+        picker.AddItem("Melvor Overlay (Dark)", (int)NotificationStyle.MelvorOverlayDark);
+        picker.AddItem("Windows Native", (int)NotificationStyle.WindowsNative);
+        picker.Selected = (int)_settings.Style;
+        picker.ItemSelected += idx =>
+        {
+            _settings.Style = (NotificationStyle)idx;
+            MarkDirty();
+        };
+        _syncControls.Add(() =>
+        {
+            if (GodotObject.IsInstanceValid(picker))
+                picker.Selected = (int)_settings.Style;
+        });
+
+        row.AddChild(picker);
+        return row;
     }
 
     private CheckBox CreateToggleRow(string labelText, Func<bool> getter, Action<bool> setter)
